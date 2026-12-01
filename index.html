@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Freedom Line">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Freedom Line</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a private money tool, calm and exact
+   IDEA an architect's site drawing: white sheet, concrete planes, one safety-yellow line you are building toward
+   PICTURE the projection drawn large: invested balance climbing as a concrete mass until it meets the yellow freedom line
+   COLOUR white ground, black ink, concrete #d8d8d4 planes, safety yellow #ffe600 only for the freedom line and the main action
+   TYPE Hanken Grotesk 300 very large for the countdown, Hanken Grotesk 500/600 for the rest
+   LAYOUT one phone column: countdown, drawing, four figures, what-if, milestones; tab bar at the bottom */
+:root{--bg:#ffffff;--surface:#ffffff;--plane:#d8d8d4;--plane2:#ecece9;--line:#c9c9c4;--grid:#ededea;--ink:#141414;--muted:#5d5d58;--yellow:#ffe600;--on-yellow:#141414;--good:#1d6b3a;--bad:#b0382c;--field:#f6f6f4;--lock:#141414;--lock-ink:#f2f2ee;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme=light]){--bg:#1a1a19;--surface:#21211f;--plane:#3a3a36;--plane2:#2a2a27;--line:#46463f;--grid:#262624;--ink:#f2f2ee;--muted:#a9a9a1;--good:#7fcf98;--bad:#f08a7e;--field:#232321;--lock:#0f0f0e;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#1a1a19;--surface:#21211f;--plane:#3a3a36;--plane2:#2a2a27;--line:#46463f;--grid:#262624;--ink:#f2f2ee;--muted:#a9a9a1;--good:#7fcf98;--bad:#f08a7e;--field:#232321;--lock:#0f0f0e;color-scheme:dark}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:400 16px/1.5 "Hanken Grotesk","Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.muted{color:var(--muted)}
+.wrap{max-width:600px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:calc(10px + env(safe-area-inset-top,0px)) calc(100px + env(safe-area-inset-bottom,0px))}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:6px 14px;border-bottom:1px solid var(--ink)}
+.mark{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;letter-spacing:-.01em}
+.mark i{width:14px;height:14px;background:var(--yellow);outline:1.5px solid var(--ink);display:block}
+.iconbtn{width:44px;height:44px;border:1px solid var(--line);background:var(--surface);border-radius:2px;display:grid;place-items:center}
+.iconbtn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6}
+.iconbtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+h1{font-size:15px;font-weight:500;margin:18px 0 0;color:var(--muted)}
+h2{font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0 0 10px}
+.count{font-weight:300;font-size:clamp(52px,16vw,78px);line-height:1.02;letter-spacing:-.035em;margin:2px 0 4px}
+.count.words{font-size:clamp(36px,10vw,52px)}
+.count small{font-size:.42em;letter-spacing:-.01em;font-weight:400;margin:0 .25em 0 .08em}
+.sub{font-size:17px;margin:0}
+.sub b{font-weight:600}
+.fig{position:relative;height:250px;margin:16px 0 4px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig text{font:500 13px "Hanken Grotesk",Arial,sans-serif;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.fig text.k{fill:var(--ink);font-weight:600}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--ink);margin-top:14px}
+.figs div{padding:12px 10px 12px 0;border-bottom:1px solid var(--line)}
+.figs div:nth-child(odd){border-right:1px solid var(--line)}
+.figs div:nth-child(even){padding-left:14px}
+.figs b{display:block;font-size:26px;font-weight:400;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.figs span{font-size:14px;color:var(--muted)}
+section.card{margin-top:22px;padding-top:14px;border-top:1px solid var(--ink)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .l{flex:1 1 auto}
+.row .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row .r small{display:block;color:var(--muted);font-size:14px}
+.done .l::before{content:"";display:inline-block;width:10px;height:10px;background:var(--yellow);outline:1.5px solid var(--ink);margin-right:9px;vertical-align:1px}
+.todo .l::before{content:"";display:inline-block;width:10px;height:10px;outline:1.5px solid var(--muted);margin-right:9px;vertical-align:1px}
+.slider{margin:12px 0 6px}
+.slider label{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.slider label b{font-variant-numeric:tabular-nums;font-weight:600}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--plane)}
+input[type=range]::-moz-range-track{height:4px;background:var(--plane)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;background:var(--yellow);border:2px solid var(--ink);border-radius:0}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;background:var(--yellow);border:2px solid var(--ink);border-radius:0}
+.result{background:var(--plane2);padding:12px 14px;margin-top:6px;font-size:16px}
+.result b{font-weight:600}
+.note{font-size:14px;color:var(--muted);margin:8px 0 0}
+.banner{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--yellow);color:var(--on-yellow);padding:10px 12px;margin-top:14px;font-size:15px}
+.banner .btns{display:flex;gap:8px}
+.banner button{background:transparent;border:1.5px solid var(--on-yellow);color:var(--on-yellow);padding:7px 12px;min-height:40px;border-radius:2px}
+.btn{min-height:44px;padding:9px 16px;border:1.5px solid var(--ink);background:var(--surface);border-radius:2px;font-weight:500}
+.btn.primary{background:var(--yellow);color:var(--on-yellow);border-color:var(--ink)}
+.btn.quiet{border-color:var(--line)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.empty{padding:22px 0}
+.empty p{font-size:17px;max-width:30em}
+form.plan{display:grid;gap:14px}
+.field label{display:block;font-weight:500;font-size:15px;margin-bottom:4px}
+.field .in{display:flex;align-items:center;border:1px solid var(--ink);background:var(--field);border-radius:2px}
+.field .in span{padding:0 10px;color:var(--muted);white-space:nowrap}
+.field input,.field select,.field textarea{width:100%;border:0;background:transparent;padding:11px 10px;font-size:16px;min-height:46px;outline:none}
+.field .in:focus-within{outline:2px solid var(--ink);outline-offset:1px}
+.field small{display:block;color:var(--muted);font-size:14px;margin-top:4px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.goal{padding:12px 0;border-bottom:1px solid var(--line)}
+.goal .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.goal .top b{font-weight:600;font-size:17px;overflow-wrap:anywhere}
+.goal .top span{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:12px;background:var(--plane2);outline:1px solid var(--line);margin:8px 0 6px;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--plane)}
+.bar.full i{background:var(--yellow)}
+.goal .meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.goal .acts{display:flex;gap:8px;margin-top:8px}
+.goal .acts button{min-height:40px;padding:6px 12px;border:1px solid var(--line);background:var(--surface);border-radius:2px;font-size:15px}
+.addin{display:flex;gap:8px;margin-top:8px}
+.addin .in{flex:1}
+.chg{font-size:14px}
+.up{color:var(--good)}.down{color:var(--bad)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--ink);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);z-index:5}
+nav.tabs button{border:0;background:transparent;padding:8px 2px 9px;display:grid;justify-items:center;gap:2px;font-size:13px;color:var(--muted);min-height:56px;position:relative}
+nav.tabs svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6}
+nav.tabs button[aria-current=page]{color:var(--ink);font-weight:600}
+nav.tabs button[aria-current=page]::before{content:"";position:absolute;top:-1px;left:22%;right:22%;height:4px;background:var(--yellow);outline:1px solid var(--ink)}
+.sheet{position:fixed;inset:0;background:rgba(20,20,20,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet .panel{background:var(--bg);width:100%;max-width:600px;max-height:92vh;overflow:auto;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px));border-top:3px solid var(--ink)}
+.lock{position:fixed;inset:0;background:var(--lock);color:var(--lock-ink);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px}
+.lock h2{font-weight:400;font-size:24px;margin:0}
+.pins{display:flex;gap:16px}
+.pins i{width:16px;height:16px;border:1.5px solid var(--lock-ink)}
+.pins i.on{background:var(--yellow);border-color:var(--yellow)}
+.lockmsg{min-height:1.5em;margin:0;color:#c9c9c1}
+.lockmsg.err{color:#ffb3a8}
+.keys{display:grid;grid-template-columns:repeat(3,76px);gap:12px}
+.keys button{height:66px;border:1px solid #3d3d39;background:#22221f;color:var(--lock-ink);font-size:26px;font-weight:300;border-radius:2px}
+.keys button:active{background:var(--yellow);color:#141414}
+.lock .link{background:none;border:0;color:#c9c9c1;text-decoration:underline;min-height:44px}
+pre.backup{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:180px;overflow:auto;background:var(--field);border:1px solid var(--line);padding:10px}
+.flash{margin:10px 0 0;padding:10px 12px;background:var(--plane2);font-size:15px}
+.sample{font-size:14px;color:var(--muted);margin-top:8px}
+.dtl{margin-top:14px;border-top:1px solid var(--ink)}
+.drow{padding:12px 0;border-bottom:1px solid var(--line)}
+.drow .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.drow .top b{font-weight:600;font-size:17px;overflow-wrap:anywhere}
+.drow .top span{font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{position:relative;height:14px;background:var(--plane2);margin:8px 0 6px}
+.track i{position:absolute;left:0;top:0;bottom:0;background:var(--plane)}
+.track.now i{background:var(--ink)}
+.track u{position:absolute;top:-4px;bottom:-4px;width:6px;margin-left:-3px;background:var(--yellow);outline:1.5px solid var(--ink)}
+.drow .meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.drow .acts{display:flex;gap:8px;margin-top:8px}
+.drow .acts button{min-height:40px;padding:6px 12px;border:1px solid var(--line);background:var(--surface);border-radius:2px;font-size:15px}
+.warn{border-left:4px solid var(--yellow);background:var(--plane2);padding:10px 12px;margin-top:10px;font-size:15px}
+.flag{color:var(--bad);font-size:14px}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
+.check input{width:22px;height:22px;accent-color:#141414;flex:none}
+.field select{appearance:auto}
+.prev{font-size:14px;margin-top:10px}
+.prev .row{font-size:15px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;background:var(--plane)}
+.legend .lnow::before{background:var(--ink)}
+.legend .lpromo::before{width:6px;background:var(--yellow);outline:1.5px solid var(--ink)}
+@media (prefers-reduced-motion: no-preference){.fig .grow{transition:opacity .4s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="mark"><i></i>Freedom Line</div>
+    <button class="iconbtn" id="hideBtn" type="button" aria-pressed="false" aria-label="Hide amounts" title="Hide amounts"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  </header>
+  <main id="view"></main>
+</div>
+<nav class="tabs" id="tabs">
+  <button type="button" data-tab="home" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 19h18M4 16l5-5 4 3 7-8"/><path d="M3 6h18" stroke-dasharray="2 2"/></svg>Freedom</button>
+  <button type="button" data-tab="debts"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h12M3 18h6"/><path d="M17 15l4 4M21 15l-4 4"/></svg>Debts</button>
+  <button type="button" data-tab="goals"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="4"/><rect x="3" y="15" width="18" height="4"/><path d="M3 7h11M3 17h6" stroke-width="4"/></svg>Goals</button>
+  <button type="button" data-tab="checks"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17"/><path d="M8 2v4M16 2v4M4 9h16M8 14l2.5 2.5L16 12"/></svg>Check-ins</button>
+  <button type="button" data-tab="plan"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><rect x="14" y="5" width="4" height="4"/><rect x="8" y="15" width="4" height="4"/></svg>Plan</button>
+</nav>
+<div class="sheet" id="sheet" hidden><div class="panel" id="sheetPanel"></div></div>
+<div class="lock" id="lock" hidden></div>
+
+<script>
+{
+"use strict";
+var KEY = "freedomline.v1";
+var inFrame = (function(){ try { return window.self !== window.top; } catch(e){ return true; } })();
+var $ = function(s){ return document.querySelector(s); };
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function now(){ return window.FL_NOW ? new Date(window.FL_NOW) : new Date(); }
+function pad(n){ return (n < 10 ? "0" : "") + n; }
+function ymd(d){ return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function today(){ return ymd(now()); }
+function uid(){ return Math.random().toString(36).slice(2, 10); }
+var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+/* ---------- storage ---------- */
+function blank(){
+  return { v:1, plan:{ income:null, spend:null, save:null, invested:null, cash:null, home:null, other:null, ret:5, swr:4, age:null, target:null },
+    goals:[], checks:[], debts:[], dplan:{ budget:null, strategy:"promo", incMort:false, inCount:true }, settings:{ pinHash:"", pinSalt:"", lastBackup:"", snooze:"", hide:false, sample:false, created:today() } };
+}
+var S = blank();
+var hadData = false;
+function load(){
+  try {
+    var raw = localStorage.getItem(KEY); hadData = !!raw;
+    if (raw) { var d = JSON.parse(raw); if (d && d.plan) { var b = blank(); S = { v:1, plan:Object.assign(b.plan, d.plan), goals:d.goals || [], checks:d.checks || [], debts:d.debts || [], dplan:Object.assign(b.dplan, d.dplan || {}), settings:Object.assign(b.settings, d.settings || {}) }; } }
+  } catch(e){}
+}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+load();
+
+/* ---------- money ---------- */
+function num(v){ if (v == null || v === "") return null; var n = parseFloat(String(v).replace(/[^0-9.\-]/g, "")); return isFinite(n) ? n : null; }
+function money(n, short){
+  if (S.settings.hide) return "$•••";
+  if (n == null || !isFinite(n)) return "—";
+  var neg = n < 0; n = Math.abs(n);
+  var s;
+  if (short && n >= 1e6) s = "$" + (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, "") + "M";
+  else if (short && n >= 1e4) s = "$" + Math.round(n / 1e3) + "k";
+  else s = "$" + Math.round(n).toLocaleString("en-US");
+  return (neg ? "−" : "") + s;
+}
+function pct(n, d){ return (Math.round(n * Math.pow(10, d || 0)) / Math.pow(10, d || 0)) + "%"; }
+function monthLabel(d){ return MONTHS[d.getMonth()] + " " + d.getFullYear(); }
+function addMonths(d, m){ var x = new Date(d.getFullYear(), d.getMonth() + m, 1); return x; }
+function dur(m){
+  if (m === 0) return "0 mo";
+  var y = Math.floor(m / 12), mo = m % 12, out = [];
+  if (y) out.push(y + (y === 1 ? " yr" : " yrs"));
+  if (mo) out.push(mo + " mo");
+  return out.join(" ");
+}
+function parseMonth(s){ var m = /^(\d{4})-(\d{2})/.exec(s || ""); return m ? new Date(+m[1], +m[2] - 1, 1) : null; }
+function monthsBetween(a, b){ return (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()); }
+
+/* ---------- debt payoff ---------- */
+function ymOf(i){ var d = addMonths(now(), i); return d.getFullYear() + "-" + pad(d.getMonth() + 1); }
+function ymLabel(ym){ var d = parseMonth(ym); return d ? monthLabel(d) : ""; }
+function rateAt(d, ym){ return d.promoEnd && ym <= d.promoEnd ? (+d.promoApr || 0) : (+d.apr || 0); }
+function isMort(d){ return d.kind === "mortgage"; }
+function debtTotal(f){ return S.debts.reduce(function(a, d){ return a + (!f || f(d) ? (+d.bal || 0) : 0); }, 0); }
+function debtSim(extra, strategyOverride){
+  var dp = S.dplan, strat = strategyOverride || dp.strategy || "promo";
+  var list = S.debts.filter(function(d){ return +d.bal > 0; }).map(function(d){ return { id:d.id, name:d.name, kind:d.kind, bal:+d.bal, apr:+d.apr || 0, promoApr:+d.promoApr || 0, promoEnd:d.promoEnd || "", min:+d.min || 0 }; });
+  var nonM = list.filter(function(d){ return !isMort(d); }), mort = list.filter(isMort);
+  var minSum = nonM.reduce(function(a, d){ return a + d.min; }, 0), mortPay = mort.reduce(function(a, d){ return a + d.min; }, 0);
+  var budget = (dp.budget != null ? dp.budget : minSum) + (extra || 0);
+  var total0 = budget + mortPay, paid = [], interest = 0, out = {}, warns = [], months = nonM.length ? null : 0, mortFree = mort.length ? null : 0, order = [];
+  function cmp(ym){
+    return function(a, b){
+      if (strat === "snowball") return a.bal - b.bal;
+      if (strat === "avalanche") return b.apr - a.apr;
+      var ra = rateAt(a, ym), rb = rateAt(b, ym);
+      if ((ra > 0) !== (rb > 0)) return ra > 0 ? -1 : 1;
+      if (ra > 0) return rb - ra;
+      if (a.promoEnd !== b.promoEnd) return !a.promoEnd ? 1 : !b.promoEnd ? -1 : a.promoEnd < b.promoEnd ? -1 : 1;
+      return b.apr - a.apr;
+    };
+  }
+  var done = !list.length;
+  for (var i = 0; i < 600 && !done; i++) {
+    var ym = ymOf(i), pool = budget, spent = 0;
+    list.forEach(function(d){ if (d.bal > 0) { var it = d.bal * rateAt(d, ym) / 1200; d.bal += it; interest += it; } });
+    nonM.forEach(function(d){ if (d.bal > 0) { var p = Math.min(d.min, d.bal, pool); d.bal -= p; pool -= p; spent += p; } });
+    mort.forEach(function(d){ if (d.bal > 0) { var p = Math.min(d.min, d.bal); d.bal -= p; spent += p; } });
+    var targets = nonM.filter(function(d){ return d.bal > 0.005; }).sort(cmp(ym));
+    if (i === 0) order = targets.map(function(d){ return d.id; });
+    if (dp.incMort) targets = targets.concat(mort.filter(function(d){ return d.bal > 0.005; }));
+    for (var t = 0; t < targets.length && pool > 0.005; t++) { var p2 = Math.min(pool, targets[t].bal); targets[t].bal -= p2; pool -= p2; spent += p2; }
+    paid.push(spent);
+    list.forEach(function(d){
+      if (d.bal <= 0.005) { d.bal = 0; if (out[d.id] == null) out[d.id] = i; }
+      if (d.promoEnd === ym && d.bal > 0.5) warns.push({ id:d.id, name:d.name, ym:ym, bal:d.bal, apr:d.apr });
+    });
+    if (months == null && nonM.every(function(d){ return d.bal <= 0; })) months = i;
+    if (mortFree == null && mort.every(function(d){ return d.bal <= 0; })) mortFree = i;
+    done = list.every(function(d){ return d.bal <= 0; });
+  }
+  return { paid:paid, done:done, total0:total0, months:months, mortFree:mortFree, out:out, interest:interest, warns:warns, budget:budget, minSum:minSum, mortPay:mortPay, hasNon:nonM.length > 0, hasMort:mort.length > 0, order:order };
+}
+function debtsOn(){ return S.dplan.inCount !== false && S.debts.some(function(d){ return +d.bal > 0; }); }
+
+/* ---------- FI math ---------- */
+var MAXM = 1200;
+function model(p, cut, more){
+  cut = cut || 0; more = more || 0;
+  var income = p.income || 0, spend = Math.max(0, (p.spend || 0) - cut), other = p.other || 0;
+  var baseSave = p.save != null ? p.save : income - (p.spend || 0);
+  var C = baseSave + cut + more;
+  var R = (p.ret == null ? 5 : p.ret) / 100, swr = (p.swr || 4) / 100;
+  var rm = Math.pow(1 + R, 1 / 12) - 1;
+  var D = debtsOn() ? debtSim(0) : null;
+  // Once a debt is gone its payment stops: spending drops and that money is invested instead.
+  var freed = function(m){ if (!D) return 0; if (m < D.paid.length) return Math.max(0, D.total0 - D.paid[m]); return D.done ? D.total0 : 0; };
+  var Tm = function(m){ return Math.max(0, spend - freed(m) - other) * 12 / swr; };
+  var B0 = p.invested || 0;
+  var b = B0, months = null, marks = { 25:null, 50:null, 75:null }, bal = [];
+  var coast = null, tgtM = (p.age != null && p.target != null && p.target > p.age) ? Math.round((p.target - p.age) * 12) : null;
+  var Ttgt = tgtM != null ? Tm(tgtM) : null;
+  for (var m = 0; m <= MAXM; m++) {
+    bal.push(b);
+    var T = Tm(m);
+    if (T > 0 || spend > 0) {
+      [25, 50, 75].forEach(function(k){ if (marks[k] == null && b >= T * k / 100) marks[k] = m; });
+      if (coast == null && tgtM != null && m <= tgtM && b * Math.pow(1 + rm, tgtM - m) >= Ttgt) coast = m;
+      if (months == null && b >= T) months = m;
+    }
+    b = b * (1 + rm) + C + freed(m);
+  }
+  var Tfi = months != null ? Tm(months) : Tm(MAXM);
+  var rate = income > 0 ? (baseSave + cut + more) / (income + more) * 100 : null;
+  return { T:Tfi, T0:Tm(0), C:C, B0:B0, rm:rm, bal:bal, months:months, marks:marks, coast:coast, coastNeed: tgtM != null ? Ttgt / Math.pow(1 + rm, tgtM) : null, tgtM:tgtM, rate:rate, spend:spend, D:D };
+}
+function ready(){ var p = S.plan; return p.spend != null && p.spend > 0 && (p.income != null || p.save != null); }
+
+/* ---------- views ---------- */
+var tab = "home", flash = "", whatCut = 0, whatMore = 0;
+function setTab(t){ tab = t; flash = ""; document.querySelectorAll("#tabs button").forEach(function(b){ if (b.dataset.tab === t) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }); render(); window.scrollTo(0, 0); }
+function render(){
+  $("#hideBtn").setAttribute("aria-pressed", S.settings.hide ? "true" : "false");
+  var v = $("#view");
+  if (tab === "home") v.innerHTML = homeHTML();
+  else if (tab === "debts") v.innerHTML = debtsHTML();
+  else if (tab === "goals") v.innerHTML = goalsHTML();
+  else if (tab === "checks") v.innerHTML = checksHTML();
+  else v.innerHTML = planHTML();
+  if (tab === "home" && ready()) { drawChart(); watchFig(); }
+}
+function sampleNote(){ return S.settings.sample ? '<p class="sample">These are sample numbers. Clear them on Plan when you add yours.</p>' : ""; }
+function backupDue(){
+  if (!ready() && !S.goals.length) return false;
+  if (S.settings.snooze && S.settings.snooze > today()) return false;
+  var ref = S.settings.lastBackup || S.settings.created || today();
+  var days = (now() - new Date(ref + "T12:00:00")) / 864e5;
+  return S.settings.lastBackup ? days > 30 : days > 3;
+}
+function homeHTML(){
+  if (!ready()) {
+    return '<div class="empty"><h1>Years to freedom</h1><p>Add what you take home and what you spend each month, plus what you have invested, and this works out when your investments could cover your spending.</p>' +
+      '<div class="btns"><button class="btn primary" type="button" data-act="goPlan">Add your numbers</button><button class="btn quiet" type="button" data-act="sample">Try sample numbers</button></div>' +
+      '<p class="note">Everything stays on this phone. Nothing is sent anywhere.</p></div>';
+  }
+  var p = S.plan, M = model(p), start = now(), h = "";
+  if (backupDue()) h += '<div class="banner" id="backupBanner"><span>Time to back up your numbers.</span><span class="btns"><button type="button" data-act="backup">Back up</button><button type="button" data-act="snooze">Later</button></span></div>';
+  h += '<h1>Years to freedom</h1>';
+  if (M.months === 0) h += '<p class="count words">You’re there</p><p class="sub">Your investments already cover your spending at a <b>' + pct(p.swr, 2) + '</b> withdrawal rate.</p>';
+  else if (M.months == null) h += '<p class="count words">Not yet in sight</p><p class="sub">At these numbers your investments don’t reach the freedom line within 100 years. Try the what-if below.</p>';
+  else {
+    var y = Math.floor(M.months / 12), mo = M.months % 12;
+    h += '<p class="count num" id="countdown">' + (y ? y + '<small>' + (y === 1 ? "yr" : "yrs") + '</small>' : '') + (mo || !y ? mo + '<small>mo</small>' : '') + '</p>';
+    var at = addMonths(start, M.months);
+    h += '<p class="sub">Free around <b>' + monthLabel(at) + '</b>' + (p.age != null ? ', at age <b>' + Math.floor(p.age + M.months / 12) + '</b>' : '') + '.</p>';
+  }
+  h += '<div class="fig" id="fig"><svg id="chart" role="img" aria-label="Projected invested balance rising toward the freedom line"></svg></div>';
+  var prog = M.T > 0 ? Math.min(100, p.invested / M.T * 100) : 0;
+  h += '<div class="figs">' +
+    '<div><b>' + (M.rate == null ? "—" : pct(M.rate)) + '</b><span>Savings rate</span></div>' +
+    '<div><b>' + money(M.T) + '</b><span>Freedom number' + (M.D && M.T < M.T0 - 1 ? ', debts paid' : '') + '</span></div>' +
+    '<div><b>' + money(p.invested || 0) + '</b><span>Invested now</span></div>' +
+    '<div><b>' + pct(prog, prog < 10 ? 1 : 0) + '</b><span>Of the way there</span></div></div>';
+  h += sampleNote();
+  // what if
+  h += '<section class="card"><h2>What if</h2>' +
+    '<div class="slider"><label for="cut">Spend less each month <b id="cutV">' + money(whatCut) + '</b></label><input type="range" id="cut" min="0" max="1500" step="25" value="' + whatCut + '"></div>' +
+    '<div class="slider"><label for="more">Save more each month <b id="moreV">' + money(whatMore) + '</b></label><input type="range" id="more" min="0" max="2000" step="25" value="' + whatMore + '"></div>' +
+    '<div class="result" id="whatRes">' + whatText() + '</div>' +
+    '<p class="note">Spending less counts twice: you save more now and need less later.</p></section>';
+  // milestones
+  h += '<section class="card"><h2>Milestones</h2>' + milestones(M, start) + '</section>';
+  // sensitivity
+  var rr = [Math.max(0, p.ret - 2), p.ret, p.ret + 2];
+  h += '<section class="card"><h2>If markets do better or worse</h2>' + rr.map(function(r){
+    var m = model(Object.assign({}, p, { ret:r }));
+    return '<div class="row"><span class="l">' + pct(r, 1) + ' a year after inflation' + (r === p.ret ? ' <span class="muted">(your plan)</span>' : '') + '</span><span class="r">' + (m.months == null ? "100+ yrs" : dur(m.months)) + '<small>' + (m.months == null ? "" : monthLabel(addMonths(start, m.months))) + '</small></span></div>';
+  }).join("") + '</section>';
+  h += '<p class="note">Today’s dollars. Assumes ' + pct(p.ret, 1) + ' yearly growth after inflation, a ' + pct(p.swr, 2) + ' withdrawal rate' + (p.other ? ' and ' + money(p.other) + ' a month of pension or other income' : '') + '.' + (M.D ? ' As each debt is paid off, its payment goes to investing and comes out of your spending.' : '') + ' Change these on Plan.</p>';
+  return h;
+}
+function whatText(){
+  var p = S.plan, base = model(p), w = model(p, whatCut, whatMore), start = now();
+  if (!whatCut && !whatMore) return 'Move a slider to see how much sooner you could be free.';
+  if (w.months == null) return 'Still not in sight at these numbers.';
+  var saved = base.months == null ? null : base.months - w.months;
+  return 'Free around <b>' + monthLabel(addMonths(start, w.months)) + '</b>' + (saved == null ? '' : saved > 0 ? ', <b>' + dur(saved) + '</b> sooner.' : saved === 0 ? ', the same month.' : '.') +
+    ' Freedom number ' + money(w.T) + ', savings rate ' + (w.rate == null ? "—" : pct(w.rate)) + '.';
+}
+function milestones(M, start){
+  var p = S.plan, rows = [], i;
+  function row(label, m, extra){
+    var done = m === 0;
+    var right = m == null ? 'Not in sight' : done ? 'Reached' : monthLabel(addMonths(start, m));
+    var smallTxt = m == null || done ? (extra || '') : 'in ' + dur(m) + (p.age != null ? ', age ' + Math.floor(p.age + m / 12) : '');
+    rows.push({ m:m == null ? 99999 : m, h:'<div class="row ' + (done ? 'done' : 'todo') + '"><span class="l">' + label + '</span><span class="r">' + right + (smallTxt ? '<small>' + smallTxt + '</small>' : '') + '</span></div>' });
+  }
+  [25, 50, 75].forEach(function(k){ if (M.months == null || M.marks[k] != null) row(k + "% of the way, " + money(M.T * k / 100, true), M.marks[k]); });
+  if (M.tgtM != null) row('Coast FI: stop saving, still free by ' + p.target, M.coast, M.coast == null ? 'Needs ' + money(M.coastNeed, true) + ' now' : '');
+  if (M.D && M.D.hasNon) row('Cards and loans paid off', M.D.months);
+  if (M.D && M.D.hasMort) row('Mortgage paid off', M.D.mortFree);
+  row('Financially free, ' + money(M.T, true), M.months);
+  rows.sort(function(a, b){ return a.m - b.m; });
+  var h = rows.map(function(r){ return r.h; }).join("");
+  if (M.tgtM == null) h += '<p class="note">Add your age and the age you’d like to be free on Plan to see Coast FI.</p>';
+  return h;
+}
+function drawChart(){
+  var s = $("#chart"); if (!s) return;
+  var W = s.clientWidth || 360, H = s.clientHeight || 250;
+  var p = S.plan, M = model(p), start = now();
+  var hist = S.checks.slice().sort(function(a, b){ return a.date < b.date ? -1 : 1; }).map(function(c){ var d = parseMonth(c.date); return { m:monthsBetween(start, d), b:c.bal }; }).filter(function(c){ return c.m <= 0 && c.m > -600; });
+  var first = hist.length ? Math.min(0, hist[0].m) : 0;
+  var horizon = M.months == null ? 360 : M.months === 0 ? 120 : Math.max(36, Math.round(M.months * 1.12) + 6);
+  var proj = M.bal.slice(0, horizon + 1);
+  var maxB = Math.max(M.T, proj[proj.length - 1], Math.max.apply(null, hist.map(function(c){ return c.b; }).concat([0])));
+  if (M.months == null) maxB = Math.max(M.T, Math.max.apply(null, proj)) ;
+  var top = maxB * 1.08 || 1;
+  var L = 4, R = 8, Tp = 26, B = 26, iw = W - L - R, ih = H - Tp - B;
+  var span = horizon - first;
+  var X = function(m){ return L + (m - first) / span * iw; }, Y = function(b){ return Tp + ih - Math.max(0, Math.min(b, top)) / top * ih; };
+  var out = "";
+  // grid
+  var yrs = span / 12, steps = [1, 2, 5, 10, 20], step = steps.filter(function(x){ return yrs / x <= (W < 420 ? 4 : 6); })[0] || 25;
+  var y0 = addMonths(start, first).getFullYear() + 1;
+  for (var yr = Math.ceil(y0 / step) * step; ; yr += step) {
+    var m = monthsBetween(start, new Date(yr, 0, 1)); if (m > horizon) break; if (m < first) continue;
+    out += '<line x1="' + X(m) + '" x2="' + X(m) + '" y1="' + Tp + '" y2="' + (Tp + ih) + '" stroke="var(--grid)"/>';
+    out += '<text x="' + X(m) + '" y="' + (H - 6) + '" text-anchor="middle">' + yr + '</text>';
+  }
+  [0.25, 0.5, 0.75].forEach(function(f){ var yy = Y(M.T * f); if (M.T > 0) out += '<line x1="' + L + '" x2="' + (L + iw) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--grid)"/>'; });
+  out += '<line x1="' + L + '" x2="' + (L + iw) + '" y1="' + (Tp + ih) + '" y2="' + (Tp + ih) + '" stroke="var(--ink)"/>';
+  // projection mass
+  var pts = proj.map(function(b, i){ return X(i).toFixed(1) + "," + Y(b).toFixed(1); });
+  out += '<path class="grow" d="M' + X(0) + ',' + (Tp + ih) + ' L' + pts.join(" L") + ' L' + X(horizon) + ',' + (Tp + ih) + 'Z" fill="var(--plane)"/>';
+  out += '<path d="M' + pts.join(" L") + '" fill="none" stroke="var(--ink)" stroke-width="2"/>';
+  // history
+  if (hist.length) {
+    var hp = hist.map(function(c){ return X(c.m).toFixed(1) + "," + Y(c.b).toFixed(1); }).concat([X(0) + "," + Y(M.B0)]);
+    out += '<path d="M' + hp.join(" L") + '" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>';
+    hist.forEach(function(c){ out += '<rect x="' + (X(c.m) - 3.5) + '" y="' + (Y(c.b) - 3.5) + '" width="7" height="7" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>'; });
+    out += '<line x1="' + X(0) + '" x2="' + X(0) + '" y1="' + (Y(M.B0) + 6) + '" y2="' + (Tp + ih) + '" stroke="var(--ink)" stroke-width="1"/>';
+    out += '<text x="' + (X(0) + 5) + '" y="' + (Tp + ih - 6) + '" class="k">Now</text>';
+  }
+  // freedom line
+  if (M.T > 0) {
+    var fy = Y(M.T);
+    out += '<line x1="' + L + '" x2="' + (L + iw) + '" y1="' + fy + '" y2="' + fy + '" stroke="var(--yellow)" stroke-width="6"/>';
+    out += '<line x1="' + L + '" x2="' + (L + iw) + '" y1="' + (fy - 3) + '" y2="' + (fy - 3) + '" stroke="var(--ink)" stroke-width=".75"/>';
+    var lab = "Freedom line " + money(M.T, true);
+    out += '<text x="' + (L + 2) + '" y="' + (fy - 10) + '" class="k">' + lab + '</text>';
+    if (M.months != null && M.months > 0) {
+      var fx = X(M.months), at = monthLabel(addMonths(start, M.months));
+      out += '<line x1="' + fx + '" x2="' + fx + '" y1="' + fy + '" y2="' + (Tp + ih) + '" stroke="var(--ink)" stroke-dasharray="4 3"/>';
+      out += '<rect x="' + (fx - 6) + '" y="' + (fy - 6) + '" width="12" height="12" fill="var(--yellow)" stroke="var(--ink)" stroke-width="2"/>';
+      var anchor = fx > W - 70 ? "end" : fx < 70 ? "start" : "middle";
+      out += '<text x="' + fx + '" y="' + (Math.max(14, fy - 30)) + '" text-anchor="' + anchor + '" class="k">' + at + '</text>';
+    }
+  }
+  if (M.D && M.D.hasNon && M.D.months != null && M.D.months > 0 && M.D.months < horizon) {
+    var dx = X(M.D.months), by = Tp + ih;
+    out += '<path d="M' + (dx - 6) + ',' + by + ' L' + dx + ',' + (by - 9) + ' L' + (dx + 6) + ',' + by + 'Z" fill="var(--ink)"/>';
+    out += '<text x="' + dx + '" y="' + (by - 14) + '" text-anchor="' + (dx < 60 ? "start" : "middle") + '">Debt-free</text>';
+  }
+  s.innerHTML = out;
+}
+var ro = null;
+try { ro = new ResizeObserver(function(){ if (tab === "home" && ready()) drawChart(); }); } catch(e){}
+function watchFig(){ var f = $("#fig"); if (ro && f) { ro.disconnect(); ro.observe(f); } }
+
+var debtExtra = 0, pasteRows = null;
+var KINDS = { card:"Card", loan:"Loan", heloc:"HELOC", mortgage:"Mortgage" };
+var STRATS = { promo:"Promo-aware avalanche", avalanche:"Avalanche (highest rate first)", snowball:"Snowball (smallest balance first)" };
+function rateText(d){
+  var r = pct(+d.apr || 0, 2);
+  if (d.promoEnd) { var pe = ymLabel(d.promoEnd); return pct(+d.promoApr || 0, 2) + ' until ' + pe + ', then ' + (d.needsRate ? '<span class="flag">rate needed</span>' : r); }
+  return r;
+}
+function debtsHTML(){
+  var h = '<h1>Debts</h1>';
+  if (!S.debts.length) {
+    return h + '<div class="empty"><p>Add your cards and loans, or paste rows straight from your spreadsheet. The app plans the payoff and moves each payment into investing once that debt is gone.</p>' +
+      '<div class="btns"><button class="btn primary" type="button" data-act="newDebt">Add a debt</button><button class="btn" type="button" data-act="paste">Paste from your sheet</button></div>' + sampleNote() + '</div>';
+  }
+  var D = debtSim(0), start = now(), dp = S.dplan;
+  var nonM = S.debts.filter(function(d){ return !isMort(d) && +d.bal > 0; }), mort = S.debts.filter(function(d){ return isMort(d) && +d.bal > 0; });
+  var owed = debtTotal(function(d){ return !isMort(d); });
+  if (!D.hasNon) h += '<p class="count words">No cards or loans</p>';
+  else if (D.months == null) h += '<p class="count words">Not in sight</p><p class="sub">At ' + money(D.budget) + ' a month these debts don’t clear in 50 years. Raise the monthly budget below.</p>';
+  else {
+    var at = addMonths(start, D.months);
+    h += '<p class="count num" id="debtFree">' + monthLabel(at) + '</p>';
+    h += '<p class="sub">Debt-free in <b>' + dur(D.months) + '</b>' + (D.hasMort ? ', not counting the mortgage' : '') + '.</p>';
+  }
+  if (D.hasNon) {
+    var lim = nonM.reduce(function(a, d){ return a + (+d.limit || 0); }, 0), cardBal = nonM.reduce(function(a, d){ return a + (d.limit ? +d.bal : 0); }, 0);
+    h += '<div class="figs"><div><b>' + money(owed) + '</b><span>Cards and loans</span></div><div><b>' + money(D.interest - (D.hasMort ? mortInterest() : 0)) + '</b><span>Interest still to pay</span></div>' +
+      '<div><b>' + money(D.budget) + '</b><span>Paid each month</span></div><div><b>' + (lim > 0 ? pct(cardBal / lim * 100) : '—') + '</b><span>Of card limits used</span></div></div>';
+  }
+  if (D.budget < D.minSum - 0.5) h += '<div class="warn">Your monthly budget is less than the minimums, ' + money(D.minSum) + '.</div>';
+  D.warns.forEach(function(w){ h += '<div class="warn"><b>' + esc(w.name) + '</b> will still owe ' + money(w.bal) + ' when its promo rate ends in ' + ymLabel(w.ym) + '. After that it’s charged ' + pct(w.apr, 2) + '.</div>'; });
+  S.debts.filter(function(d){ return d.needsRate && +d.bal > 0; }).forEach(function(d){ h += '<div class="warn"><b>' + esc(d.name) + '</b> needs the rate it switches to after its promo. Until you add it, the plan counts it as 0%.</div>'; });
+  // payoff drawing
+  if (D.hasNon && D.months != null) {
+    var span = Math.max(6, D.months + 1), first = D.order[0];
+    h += '<div class="dtl">';
+    nonM.slice().sort(function(a, b){ return (D.out[a.id] == null ? 9999 : D.out[a.id]) - (D.out[b.id] == null ? 9999 : D.out[b.id]); }).forEach(function(d){
+      var m = D.out[d.id], w = m == null ? 100 : Math.max(2, (m + 1) / span * 100), pe = d.promoEnd ? monthsBetween(start, parseMonth(d.promoEnd)) : null;
+      h += '<div class="drow" data-id="' + esc(d.id) + '"><div class="top"><b>' + esc(d.name) + '</b><span>' + money(+d.bal) + '</span></div>' +
+        '<div class="track' + (d.id === first ? ' now' : '') + '"><i style="width:' + w.toFixed(1) + '%"></i>' + (pe != null && pe >= 0 && pe < span ? '<u style="left:' + ((pe + 1) / span * 100).toFixed(1) + '%"></u>' : '') + '</div>' +
+        '<div class="meta"><span>' + rateText(d) + ' · min ' + money(+d.min || 0) + '</span><span>' + (m == null ? 'Not in sight' : 'Paid off ' + monthLabel(addMonths(start, m))) + '</span></div>' +
+        '<div class="acts"><button type="button" data-act="editDebt">Edit</button></div></div>';
+    });
+    h += '</div><div class="legend"><span class="lnow">Paying down now</span><span class="lpromo">Promo rate ends</span></div>';
+  } else if (D.hasNon) {
+    h += '<div class="dtl">' + nonM.map(function(d){ return '<div class="drow" data-id="' + esc(d.id) + '"><div class="top"><b>' + esc(d.name) + '</b><span>' + money(+d.bal) + '</span></div><div class="meta"><span>' + rateText(d) + '</span></div><div class="acts"><button type="button" data-act="editDebt">Edit</button></div></div>'; }).join("") + '</div>';
+  }
+  if (mort.length) {
+    h += '<section class="card"><h2>Mortgage</h2>' + mort.map(function(d){
+      return '<div class="drow" data-id="' + esc(d.id) + '"><div class="top"><b>' + esc(d.name) + '</b><span>' + money(+d.bal) + '</span></div><div class="meta"><span>' + pct(+d.apr || 0, 2) + ' · ' + money(+d.min || 0) + ' a month</span><span>' + (D.out[d.id] == null ? 'Over 50 years' : 'Paid off ' + monthLabel(addMonths(start, D.out[d.id]))) + '</span></div><div class="acts"><button type="button" data-act="editDebt">Edit</button></div></div>';
+    }).join("") + (S.plan.home ? '<p class="note">Home equity ' + money(S.plan.home - debtTotal(function(d){ return isMort(d) || d.kind === "heloc"; })) + ', from a home value of ' + money(S.plan.home) + ' on Plan.</p>' : '<p class="note">Add your home’s value on Plan to see your equity.</p>') + '</section>';
+  }
+  // other zero-balance debts
+  var paidOff = S.debts.filter(function(d){ return !(+d.bal > 0); });
+  if (paidOff.length) h += '<section class="card"><h2>Paid off</h2>' + paidOff.map(function(d){ return '<div class="drow" data-id="' + esc(d.id) + '"><div class="top"><b>' + esc(d.name) + '</b><span>' + money(0) + '</span></div><div class="acts"><button type="button" data-act="editDebt">Edit</button></div></div>'; }).join("") + '</section>';
+  h += '<div class="btns"><button class="btn primary" type="button" data-act="updBal">Update balances</button><button class="btn" type="button" data-act="newDebt">Add a debt</button><button class="btn" type="button" data-act="paste">Paste from your sheet</button></div>';
+  // plan controls
+  h += '<section class="card"><h2>Payoff plan</h2><form class="plan" id="dplanForm">' +
+    field("d-budget", "Monthly payment for cards and loans", dp.budget, "$", null, 'Leave blank to pay only the minimums, ' + money(D.minSum) + '. The mortgage is paid on its own.') +
+    '<div class="field"><label for="d-strat">Order</label><div class="in"><select id="d-strat">' + Object.keys(STRATS).map(function(k){ return '<option value="' + k + '"' + (dp.strategy === k ? ' selected' : '') + '>' + STRATS[k] + '</option>'; }).join("") + '</select></div>' +
+    '<small>Promo-aware pays cards charging interest now first, then 0% cards in the order their promos end.</small></div>' +
+    '<label class="check"><input type="checkbox" id="d-incMort"' + (dp.incMort ? ' checked' : '') + '>Put the extra on the mortgage once the rest is gone</label>' +
+    '<label class="check"><input type="checkbox" id="d-inCount"' + (dp.inCount !== false ? ' checked' : '') + '>Count the payoff in the freedom countdown</label></form>';
+  if (D.hasNon && D.months != null) h += '<div class="slider"><label for="dextra">Pay extra each month <b id="dextraV">' + money(debtExtra) + '</b></label><input type="range" id="dextra" min="0" max="1500" step="25" value="' + debtExtra + '"></div><div class="result" id="dextraRes">' + extraText() + '</div>';
+  h += '</section>';
+  if (flash) h += '<p class="flash" id="flash">' + esc(flash) + '</p>';
+  return h + sampleNote();
+}
+function mortInterest(){
+  // interest that belongs to the mortgage alone, so the card figure isn't swamped by it
+  var keep = S.debts; S.debts = keep.filter(isMort); var r = debtSim(0).interest; S.debts = keep; return r;
+}
+function extraText(){
+  if (!debtExtra) return 'Move the slider to see how much sooner you’d be debt-free.';
+  var a = debtSim(0), b = debtSim(debtExtra);
+  if (b.months == null) return 'Still not in sight.';
+  var sooner = a.months == null ? null : a.months - b.months;
+  return 'Debt-free <b>' + monthLabel(addMonths(now(), b.months)) + '</b>' + (sooner ? ', <b>' + dur(sooner) + '</b> sooner' : '') + ', with ' + money(Math.max(0, a.interest - b.interest)) + ' less interest.';
+}
+function debtSheet(d){
+  var isNew = !d; d = d || { id:"", name:"", kind:"card", bal:null, apr:null, min:null, promoApr:null, promoEnd:"", limit:null };
+  openSheet('<h2>' + (isNew ? 'Add a debt' : 'Edit debt') + '</h2><form class="plan" id="debtForm" data-id="' + esc(d.id) + '">' +
+    field("dd-name", "Name", d.name, "", "text") +
+    '<div class="field"><label for="dd-kind">Kind</label><div class="in"><select id="dd-kind">' + Object.keys(KINDS).map(function(k){ return '<option value="' + k + '"' + (d.kind === k ? ' selected' : '') + '>' + KINDS[k] + '</option>'; }).join("") + '</select></div></div>' +
+    '<div class="pair">' + field("dd-bal", "Balance", d.bal, "$") + field("dd-apr", "Rate", d.apr, "%") + '</div>' +
+    '<div class="pair">' + field("dd-min", "Monthly payment", d.min, "$") + field("dd-limit", "Credit limit", d.limit, "$") + '</div>' +
+    '<div class="pair">' + field("dd-papr", "Promo rate", d.promoApr, "%") + field("dd-pend", "Promo ends", d.promoEnd, "", "month") + '</div>' +
+    '<p class="note" style="margin-top:-6px">Rate is what it charges after any promo. For a mortgage, the payment is principal and interest.</p>' +
+    '<div class="btns"><button class="btn primary" type="submit">Save</button><button class="btn quiet" type="button" data-act="closeSheet">Cancel</button>' + (isNew ? '' : '<button class="btn danger" type="button" data-act="delDebt">Delete</button>') + '</div><div id="delAsk"></div></form>');
+}
+function balSheet(){
+  openSheet('<h2>Update balances</h2><form class="plan" id="balForm">' + S.debts.map(function(d){ return field("bal-" + d.id, esc(d.name), d.bal, "$"); }).join("") +
+    '<div class="btns"><button class="btn primary" type="submit">Save</button><button class="btn quiet" type="button" data-act="closeSheet">Cancel</button></div></form>');
+}
+function pasteSheet(){
+  openSheet('<h2>Paste from your sheet</h2><p class="note">In your spreadsheet, select the rows for your cards (the header row too, if it has one) and copy. Paste them here. Nothing leaves your phone.</p>' +
+    '<div class="field" style="margin-top:10px"><label for="pasteText">Rows</label><div class="in"><textarea id="pasteText" rows="6" placeholder="Name, balance, limit, … rate, payment, 0% until 3/27"></textarea></div></div>' +
+    '<div class="btns"><button class="btn primary" type="button" data-act="pasteRead">Read rows</button><button class="btn quiet" type="button" data-act="closeSheet">Cancel</button></div><div id="pasteOut"></div>');
+}
+function pastePreview(){
+  var rows = pasteRows || [];
+  if (!rows.length) return '<p class="flash">No debts found in that. Copy rows that have a name and a balance.</p>';
+  return '<div class="prev"><h2 style="margin-top:14px">Found ' + rows.length + '</h2>' + rows.map(function(r){
+    return '<div class="row"><span class="l"><b>' + esc(r.name) + '</b><br><span class="muted" style="font-size:14px">' + KINDS[r.kind] + ' · ' + rateText(r) + ' · min ' + money(r.min || 0) + '</span></span><span class="r">' + money(r.bal) + '</span></div>';
+  }).join("") + (rows.some(function(r){ return !r.min; }) ? '<p class="note">Some have no monthly payment. Add it after, with Edit.</p>' : '') +
+    '<div class="btns"><button class="btn primary" type="button" data-act="pasteAdd">Add these</button>' + (S.debts.length ? '<button class="btn" type="button" data-act="pasteReplace">Replace my debts with these</button>' : '') + '</div></div>';
+}
+/* Reads rows copied from a spreadsheet: tab-separated (Excel, Numbers) or comma-separated. */
+function parsePaste(text){
+  var lines = String(text || "").split(/\r?\n/).filter(function(l){ return l.trim(); });
+  var rows = lines.map(function(l){ return l.indexOf("\t") >= 0 ? l.split("\t") : l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(function(c){ return c.replace(/^\s*"|"\s*$/g, ""); }); }).map(function(r){ return r.map(function(c){ return c.trim(); }); });
+  var promoRe = /(\d+(?:\.\d+)?)\s*%\s*(?:apr\s*)?(?:until|thru|through|to|till|→|->)\s*(\d{1,2})\s*\/\s*(?:\d{1,2}\s*\/\s*)?(\d{2,4})/i;
+  var isNum = function(c){ return /^[\s$(\-]*[\d,]+(\.\d+)?\s*%?\)?\s*$/.test(c || ""); };
+  var map = null, out = [];
+  // Default column order matches a card sheet laid out as:
+  // name, balance, limit, available, % paid, % used, % interest, payment date, payment amount, promo note
+  var dflt = { name:0, bal:1, limit:2, rate:6, min:8 };
+  rows.forEach(function(r){
+    var low = r.map(function(c){ return c.toLowerCase(); });
+    if (!map && low.some(function(c){ return /balance/.test(c); }) && !r.slice(1).some(function(c){ return isNum(c) && /\d/.test(c) && !/%/.test(c) && num(c) > 100; })) {
+      map = { name:0 };
+      low.forEach(function(c, i){
+        if (/^(creditor|name|account|card|debt)/.test(c)) map.name = i;
+        else if (/balance/.test(c) && map.bal == null) map.bal = i;
+        else if (/limit/.test(c) && !/avail/.test(c)) map.limit = i;
+        else if (/(post|after).*(rate|apr|%)|(rate|apr).*(after|post)/.test(c)) map.post = i;
+        else if (/interest|rate|apr/.test(c) && !/date/.test(c) && map.rate == null) map.rate = i;
+        else if (/(payment amount|min|pmt|payment)/.test(c) && !/date|day/.test(c) && map.min == null) map.min = i;
+      });
+      return;
+    }
+    var m = map || dflt, name = (r[m.name] || "").trim();
+    if (!name || /^total/i.test(name)) return;
+    var bal = num(r[m.bal]);
+    if (bal == null || bal <= 0) return;
+    var rate = m.rate != null ? num(r[m.rate]) : null;
+    if (rate != null && rate > 0 && rate < 1 && !/%/.test(r[m.rate])) rate = rate * 100;
+    var post = m.post != null ? num(r[m.post]) : null;
+    if (post != null && post > 0 && post < 1 && !/%/.test(r[m.post])) post = post * 100;
+    var d = { id:uid(), name:name.slice(0, 40), kind:/mortgage/i.test(name) ? "mortgage" : /heloc/i.test(name) ? "heloc" : /loan|truck|car|auto|student/i.test(name) ? "loan" : "card",
+      bal:Math.round(bal * 100) / 100, apr:rate || 0, min:m.min != null ? (num(r[m.min]) || 0) : 0, limit:m.limit != null ? num(r[m.limit]) : null, promoApr:null, promoEnd:"" };
+    for (var i = 0; i < r.length; i++) {
+      var pm = promoRe.exec(r[i]);
+      if (pm) {
+        var yr = +pm[3]; if (yr < 100) yr += 2000;
+        d.promoApr = +pm[1]; d.promoEnd = yr + "-" + pad(+pm[2]);
+        if (post != null) d.apr = post;
+        else if (!d.apr || d.apr === d.promoApr) { d.apr = 0; d.needsRate = true; }
+        break;
+      }
+    }
+    out.push(d);
+  });
+  return out;
+}
+function goalsHTML(){
+  var h = '<h1>Goals</h1><p class="note">Separate pots, like a trip or the next truck. They don’t change the freedom math.</p>';
+  if (!S.goals.length) h += '<div class="empty"><p>No goals yet.</p></div>';
+  S.goals.forEach(function(g){
+    var p = g.target > 0 ? Math.min(100, g.saved / g.target * 100) : 0, due = parseMonth(g.due), left = Math.max(0, (g.target || 0) - (g.saved || 0));
+    var meta = left <= 0 ? 'Done' : money(left) + ' to go';
+    if (due && left > 0) { var mm = monthsBetween(now(), due); meta += mm > 0 ? ' · ' + money(left / mm) + ' a month to make ' + monthLabel(due) : ' · was due ' + monthLabel(due); }
+    else if (due) meta += ' · ' + monthLabel(due);
+    h += '<div class="goal" data-id="' + esc(g.id) + '"><div class="top"><b>' + esc(g.name) + '</b><span>' + money(g.saved || 0) + ' of ' + money(g.target || 0) + '</span></div>' +
+      '<div class="bar' + (p >= 100 ? ' full' : '') + '"><i style="width:' + p.toFixed(1) + '%"></i></div>' +
+      '<div class="meta"><span>' + meta + '</span><span>' + Math.floor(p) + '%</span></div>' +
+      '<div class="addin" hidden><div class="field" style="flex:1"><div class="in"><span>$</span><input inputmode="decimal" class="addAmt" aria-label="Amount to add"></div></div><button class="btn primary" type="button" data-act="addMoneySave">Add</button></div>' +
+      '<div class="acts"><button type="button" data-act="addMoney">Add money</button><button type="button" data-act="editGoal">Edit</button></div></div>';
+  });
+  h += '<div class="btns"><button class="btn primary" type="button" data-act="newGoal">New goal</button></div>' + sampleNote();
+  return h;
+}
+function goalSheet(g){
+  var isNew = !g; g = g || { id:"", name:"", target:null, saved:null, due:"" };
+  openSheet('<h2>' + (isNew ? 'New goal' : 'Edit goal') + '</h2><form class="plan" id="goalForm" data-id="' + esc(g.id) + '">' +
+    field("g-name", "Name", g.name, "", "text") +
+    '<div class="pair">' + field("g-target", "Target", g.target, "$") + field("g-saved", "Saved so far", g.saved, "$") + '</div>' +
+    field("g-due", "By when (optional)", g.due, "", "month") +
+    '<div class="btns"><button class="btn primary" type="submit">Save</button><button class="btn quiet" type="button" data-act="closeSheet">Cancel</button>' + (isNew ? '' : '<button class="btn danger" type="button" data-act="delGoal">Delete</button>') + '</div><div id="delAsk"></div></form>');
+}
+function netWorth(c){ return (c.bal || 0) + (c.cash || 0) + (c.home || 0) - (c.debt || 0); }
+function hasNW(c){ return c.cash != null || c.debt != null || c.home != null; }
+function checksHTML(){
+  var p = S.plan, totalDebt = debtTotal(), equityDebt = debtTotal(function(d){ return isMort(d) || d.kind === "heloc"; });
+  var h = '<h1>Net worth</h1>';
+  var nw = (p.invested || 0) + (p.cash || 0) + (p.home || 0) - totalDebt;
+  h += '<p class="count num" id="nwNow">' + money(nw) + '</p>';
+  h += '<div class="dtl">' +
+    '<div class="row"><span class="l">Invested</span><span class="r">' + money(p.invested || 0) + '</span></div>' +
+    '<div class="row"><span class="l">Cash</span><span class="r">' + money(p.cash || 0) + '</span></div>' +
+    (p.home ? '<div class="row"><span class="l">Home equity<br><span class="muted" style="font-size:14px">' + money(p.home) + ' value, less mortgage and HELOC</span></span><span class="r">' + money(p.home - equityDebt) + '</span></div>' : '') +
+    '<div class="row"><span class="l">Cards and loans</span><span class="r">' + money(-(totalDebt - equityDebt)) + '</span></div>' +
+    (!p.home && equityDebt ? '<div class="row"><span class="l">Mortgage and HELOC</span><span class="r">' + money(-equityDebt) + '</span></div>' : '') + '</div>';
+  if (!p.home && equityDebt) h += '<p class="note">Add your home’s value on Plan so the mortgage is set against it.</p>';
+  h += '<section class="card"><h2>Monthly check-in</h2><p class="note" style="margin-top:-4px">Once a month, write down where things stand. The newest one updates Invested and Cash.</p><form class="plan" id="checkForm" style="margin-top:12px">' +
+    '<div class="pair">' + field("c-date", "Month", today().slice(0, 7), "", "month") + field("c-bal", "Invested", null, "$") + '</div>' +
+    '<div class="pair">' + field("c-cash", "Cash", p.cash, "$") + field("c-debt", "All debt", totalDebt ? Math.round(totalDebt) : null, "$") + '</div>' +
+    field("c-note", "Note (optional)", "", "", "text") +
+    '<p class="note" style="margin-top:-6px">All debt starts from the Debts tab, mortgage included. Update balances there first if they’ve changed.</p>' +
+    '<div class="btns" style="margin-top:0"><button class="btn primary" type="submit">Log check-in</button></div></form>';
+  if (flash) h += '<p class="flash" id="flash">' + esc(flash) + '</p>';
+  h += '</section>';
+  var list = S.checks.slice().sort(function(a, b){ return a.date < b.date ? 1 : -1; });
+  if (list.length) {
+    h += '<section class="card"><h2>History</h2>';
+    list.forEach(function(c, i){
+      var prev = list[i + 1], d = parseMonth(c.date), nwc = hasNW(c), val = nwc ? netWorth(c) : c.bal;
+      var chg = prev ? (nwc && hasNW(prev) ? val - netWorth(prev) : (!nwc ? c.bal - prev.bal : null)) : null;
+      h += '<div class="row" data-id="' + esc(c.id) + '"><span class="l">' + (d ? monthLabel(d) : esc(c.date)) + '<br><span class="muted" style="font-size:14px">' + (nwc ? 'Invested ' + money(c.bal) + (c.debt != null ? ' · debt ' + money(c.debt) : '') : 'Invested') + (c.note ? ' · ' + esc(c.note) : '') + '</span></span><span class="r">' + money(val) + (nwc ? '<small>net worth</small>' : '') +
+        (chg != null ? '<small class="' + (chg >= 0 ? 'up' : 'down') + '">' + (chg >= 0 ? '+' : '') + money(chg) + '</small>' : '') + '</span><button class="iconbtn" type="button" data-act="delCheck" aria-label="Delete this check-in" style="width:40px;height:40px;margin-left:4px"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+    });
+    var withNW = list.filter(hasNW);
+    if (withNW.length > 1) {
+      var a = withNW[withNW.length - 1], z = withNW[0], mo = monthsBetween(parseMonth(a.date), parseMonth(z.date));
+      if (mo > 0) h += '<p class="note">Net worth ' + (netWorth(z) >= netWorth(a) ? 'up ' : 'down ') + money(Math.abs(netWorth(z) - netWorth(a))) + ' over ' + dur(mo) + '.</p>';
+    }
+    h += '</section>';
+  } else h += '<div class="empty"><p>No check-ins yet. Log one each month and your invested balance shows up as squares on the Freedom drawing.</p></div>';
+  return h + sampleNote();
+}
+function field(id, label, val, unit, type, help){
+  var v = val == null ? "" : val;
+  var t = type || "text", im = type ? "" : ' inputmode="decimal"';
+  if (!type && v !== "" && unit === "$") v = Math.round(v).toLocaleString("en-US");
+  return '<div class="field"><label for="' + id + '">' + label + '</label><div class="in">' + (unit === "$" ? '<span>$</span>' : '') +
+    '<input id="' + id + '" type="' + t + '"' + im + ' value="' + esc(v) + '" autocomplete="off">' + (unit && unit !== "$" ? '<span>' + unit + '</span>' : '') + '</div>' + (help ? '<small id="' + id + '-help">' + help + '</small>' : '') + '</div>';
+}
+function planHTML(){
+  var p = S.plan, st = S.settings, diff = (p.income || 0) - (p.spend || 0);
+  var h = '<h1>Plan</h1><form class="plan" id="planForm" style="margin-top:10px">' +
+    '<div class="pair">' + field("p-income", "Take-home a month", p.income, "$") + field("p-spend", "Spending a month", p.spend, "$") + '</div>' +
+    '<p class="note" style="margin-top:-6px">Count your debt and mortgage payments in spending. As each debt is paid off, the app moves its payment into investing.</p>' +
+    field("p-save", "Invested toward freedom a month", p.save, "$", null, 'Leave blank to use take-home minus spending (' + money(diff) + '). Count your 401(k), 457 or IRA money too if it isn’t in take-home.') +
+    field("p-invested", "Invested now", p.invested, "$", null, 'Updates when you log a check-in.') +
+    '<div class="pair">' + field("p-cash", "Cash", p.cash, "$") + field("p-home", "Home value", p.home, "$") + '</div>' +
+    field("p-other", "Pension or other income once free, a month", p.other, "$", null, 'Lowers your freedom number. Leave blank to be safe if it starts later than you’d stop working.') +
+    '<div class="pair">' + field("p-ret", "Growth after inflation", p.ret, "% / yr") + field("p-swr", "Withdrawal rate", p.swr, "%") + '</div>' +
+    '<p class="note" style="margin-top:-6px">Stocks have grown about 6 to 7% a year after inflation over the long run, a stock and bond mix less, so 5% is a middle guess. 4% is the common rule for a 30-year retirement; people stopping earlier often use 3.25 to 3.5%.</p>' +
+    '<div class="pair">' + field("p-age", "Your age", p.age, "") + field("p-target", "Free by age (optional)", p.target, "") + '</div>' +
+    '</form>' + sampleNote();
+  if (st.sample) h += '<div class="btns"><button class="btn" type="button" data-act="clearSample">Clear sample numbers</button></div>';
+  h += '<section class="card"><h2>Passcode</h2>' + (st.pinHash ?
+    '<p>On. Freedom Line locks when you open it and after a minute away.</p><div class="btns"><button class="btn" type="button" data-act="setPin">Change passcode</button><button class="btn quiet" type="button" data-act="removePin">Turn off</button></div>' :
+    '<p>Off. Add a 4-digit passcode so nobody can see your numbers by picking up your phone.</p><div class="btns"><button class="btn primary" type="button" data-act="setPin">Set passcode</button></div>') + '</section>';
+  h += '<section class="card"><h2>Backup</h2><p>Your numbers live only in this app on this phone. Removing it from your Home Screen erases them, so keep a backup in Files or iCloud Drive.</p>' +
+    '<p class="note">' + (st.lastBackup ? 'Last backup ' + esc(st.lastBackup) + '.' : 'Never backed up.') + '</p>' +
+    '<div class="btns"><button class="btn primary" type="button" data-act="backup">Back up now</button><button class="btn" type="button" data-act="copyBackup">Copy backup text</button><button class="btn" type="button" data-act="restore">Restore</button></div>' +
+    '<input type="file" id="restoreFile" accept=".json,application/json,text/plain" hidden><div id="backupOut"></div>' + (flash ? '<p class="flash" id="flash">' + esc(flash) + '</p>' : '') + '</section>';
+  h += '<section class="card"><h2>Start over</h2><p>Erase every number, goal and check-in in this app.</p><div class="btns"><button class="btn danger" type="button" data-act="eraseAsk">Erase everything</button></div><div id="eraseBox"></div></section>';
+  return h;
+}
+
+/* ---------- sheet ---------- */
+function openSheet(html){ $("#sheetPanel").innerHTML = html; $("#sheet").hidden = false; }
+function closeSheet(){ $("#sheet").hidden = true; $("#sheetPanel").innerHTML = ""; }
+
+/* ---------- sample ---------- */
+function loadSample(){
+  var n = now(), m = function(k){ var d = addMonths(n, -k); return d.getFullYear() + "-" + pad(d.getMonth() + 1); };
+  var due = function(k){ var d = addMonths(n, k); return d.getFullYear() + "-" + pad(d.getMonth() + 1); };
+  S.plan = { income:6200, spend:4300, save:1900, invested:186000, cash:6500, home:285000, other:900, ret:5, swr:4, age:42, target:55 };
+  S.debts = [
+    { id:uid(), name:"Rewards card", kind:"card", bal:3400, apr:24.9, min:110, limit:8000, promoApr:null, promoEnd:"" },
+    { id:uid(), name:"Balance transfer card", kind:"card", bal:8200, apr:21.5, min:165, limit:10000, promoApr:0, promoEnd:due(7) },
+    { id:uid(), name:"Travel card", kind:"card", bal:5600, apr:27.5, min:120, limit:12000, promoApr:0, promoEnd:due(14) },
+    { id:uid(), name:"Truck loan", kind:"loan", bal:14800, apr:6.9, min:455, limit:null, promoApr:null, promoEnd:"" },
+    { id:uid(), name:"Mortgage", kind:"mortgage", bal:168000, apr:4.25, min:1150, limit:null, promoApr:null, promoEnd:"" }];
+  S.dplan = { budget:1300, strategy:"promo", incMort:false, inCount:true };
+  S.checks = [[5, 171500, 5200, 205400, ""], [4, 174200, 5600, 204300, ""], [3, 172900, 6100, 203100, "Market dip"], [2, 178800, 5900, 202000, ""], [1, 182300, 6300, 200900, ""], [0, 186000, 6500, 200000, ""]]
+    .map(function(c){ return { id:uid(), date:m(c[0]), bal:c[1], cash:c[2], debt:c[3], home:285000, note:c[4] }; });
+  S.goals = [{ id:uid(), name:"Emergency fund", target:15000, saved:9800, due:"" }, { id:uid(), name:"Spring trip", target:3000, saved:1900, due:due(3) }, { id:uid(), name:"Next truck", target:25000, saved:6000, due:due(36) }];
+  S.settings.sample = true; save();
+}
+function clearSample(){ var keep = S.settings; S = blank(); S.settings.pinHash = keep.pinHash; S.settings.pinSalt = keep.pinSalt; S.settings.hide = keep.hide; save(); }
+
+/* ---------- backup ---------- */
+function backupJSON(){ return JSON.stringify({ app:"freedom-line", version:1, exported:new Date().toISOString(), plan:S.plan, goals:S.goals, checks:S.checks, debts:S.debts, dplan:S.dplan }); }
+function markBackedUp(){ S.settings.lastBackup = today(); S.settings.snooze = ""; save(); }
+function showFlash(msg){ flash = msg; render(); }
+function copyBackup(){
+  var data = backupJSON();
+  var done = function(ok){
+    if (ok) { markBackedUp(); showFlash("Backup copied. Paste it into a note or file somewhere safe, like iCloud Drive."); }
+    else { showFlash("Copy didn’t work here. Select the text below and copy it."); var b = $("#backupOut"); if (b) b.innerHTML = '<pre class="backup" id="backupText">' + esc(data) + '</pre>'; }
+  };
+  try { navigator.clipboard.writeText(data).then(function(){ done(true); }, function(){ done(false); }); } catch(e){ done(false); }
+}
+function backupNow(){
+  var data = backupJSON(), name = "freedom-line-" + today() + ".json";
+  if (tab !== "plan") setTab("plan");
+  if (!inFrame) {
+    try {
+      var file = new File([data], name, { type:"application/json" });
+      if (navigator.canShare && navigator.canShare({ files:[file] })) {
+        navigator.share({ files:[file], title:"Freedom Line backup" }).then(function(){ markBackedUp(); showFlash("Backup shared. If you saved it to Files, it is called " + name + "."); }, function(err){ if (!err || err.name !== "AbortError") copyBackup(); });
+        return;
+      }
+      var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type:"application/json" })); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      markBackedUp(); showFlash("Saved " + name + " to your downloads. Move it somewhere safe. If no file appeared, use Copy backup text.");
+      return;
+    } catch(e){}
+  }
+  copyBackup();
+}
+function restoreFrom(text){
+  var d; try { d = JSON.parse(text); } catch(e){ return "That isn’t a Freedom Line backup. Nothing was changed."; }
+  if (!d || d.app !== "freedom-line" || !d.plan || typeof d.plan !== "object") return "That isn’t a Freedom Line backup. Nothing was changed.";
+  var b = blank();
+  S.plan = Object.assign(b.plan, d.plan);
+  S.goals = Array.isArray(d.goals) ? d.goals.filter(function(g){ return g && g.name; }) : [];
+  S.checks = Array.isArray(d.checks) ? d.checks.filter(function(c){ return c && /^\d{4}-\d{2}/.test(c.date) && isFinite(c.bal); }) : [];
+  S.debts = Array.isArray(d.debts) ? d.debts.filter(function(x){ return x && x.name && isFinite(x.bal); }) : [];
+  S.dplan = Object.assign(b.dplan, d.dplan || {});
+  S.settings.sample = false; markBackedUp();
+  return "Restored from the backup made " + String(d.exported || "").slice(0, 10) + ": " + S.debts.length + " debts, " + S.goals.length + " goals and " + S.checks.length + " check-ins.";
+}
+
+/* ---------- passcode ---------- */
+var pinMode = "", pinBuf = "", pinFirst = "", pinFails = 0, eraseAsk = false, hiddenAt = 0;
+function fallbackHash(s){ var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return "f" + h.toString(16); }
+function hashPin(pin, salt){
+  var s = salt + ":" + pin;
+  if (window.crypto && crypto.subtle && window.isSecureContext) {
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)).then(function(buf){ return Array.from(new Uint8Array(buf)).map(function(x){ return x.toString(16).padStart(2, "0"); }).join(""); });
+  }
+  return Promise.resolve(fallbackHash(s));
+}
+function showLock(mode, msg, err){
+  pinMode = mode; pinBuf = ""; eraseAsk = false;
+  var title = mode === "unlock" ? "Freedom Line" : mode === "set1" ? "Choose a 4-digit passcode" : mode === "set2" ? "Enter it once more" : "Enter your current passcode";
+  var lock = $("#lock");
+  lock.innerHTML = '<h2>' + title + '</h2><div class="pins" id="pins"><i></i><i></i><i></i><i></i></div><p class="lockmsg' + (err ? " err" : "") + '" id="lockMsg">' + esc(msg || (mode === "unlock" ? "Enter passcode" : "")) + '</p>' +
+    '<div class="keys">' + [1,2,3,4,5,6,7,8,9].map(function(k){ return '<button type="button" data-key="' + k + '">' + k + '</button>'; }).join("") +
+    '<span></span><button type="button" data-key="0">0</button><button type="button" data-key="del" aria-label="Delete">⌫</button></div>' +
+    (mode === "unlock" ? '<button type="button" class="link" data-act="forgot">Forgot passcode</button>' : '<button type="button" class="link" data-act="pinCancel">Cancel</button>') + '<div id="forgotBox"></div>';
+  lock.hidden = false;
+}
+function pinDots(){ var d = document.querySelectorAll("#pins i"); for (var i = 0; i < d.length; i++) d[i].className = i < pinBuf.length ? "on" : ""; }
+function pinKey(k){
+  if (k === "del") { pinBuf = pinBuf.slice(0, -1); pinDots(); return; }
+  if (pinBuf.length >= 4) return;
+  pinBuf += k; pinDots();
+  if (pinBuf.length < 4) return;
+  var entered = pinBuf;
+  if (pinMode === "set1") { pinFirst = entered; showLock("set2"); return; }
+  if (pinMode === "set2") {
+    if (entered !== pinFirst) { showLock("set1", "Those didn’t match. Try again.", true); return; }
+    var salt = uid() + uid();
+    hashPin(entered, salt).then(function(h){ S.settings.pinHash = h; S.settings.pinSalt = salt; save(); $("#lock").hidden = true; showFlash("Passcode is on."); });
+    return;
+  }
+  hashPin(entered, S.settings.pinSalt).then(function(h){
+    if (h === S.settings.pinHash) {
+      pinFails = 0;
+      if (pinMode === "unlock") { $("#lock").hidden = true; render(); }
+      else if (pinMode === "verifyChange") showLock("set1");
+      else if (pinMode === "verifyRemove") { S.settings.pinHash = ""; S.settings.pinSalt = ""; save(); $("#lock").hidden = true; showFlash("Passcode is off."); }
+    } else { pinFails++; showLock(pinMode, pinFails >= 5 ? "Wrong passcode. Take a breath and try again." : "Wrong passcode", true); }
+  });
+}
+function lockIfNeeded(){ if (S.settings.pinHash) showLock("unlock"); }
+document.addEventListener("visibilitychange", function(){
+  if (document.hidden) hiddenAt = Date.now();
+  else if (S.settings.pinHash && hiddenAt && Date.now() - hiddenAt > 60000 && $("#lock").hidden) showLock("unlock");
+});
+
+/* ---------- events ---------- */
+function readPlan(){
+  var p = S.plan, g = function(id){ var el = document.getElementById(id); return el ? num(el.value) : null; };
+  p.income = g("p-income"); p.spend = g("p-spend"); p.save = g("p-save"); p.invested = g("p-invested"); p.other = g("p-other"); p.cash = g("p-cash"); p.home = g("p-home");
+  var r = g("p-ret"), w = g("p-swr");
+  p.ret = r == null ? 5 : Math.max(-5, Math.min(15, r)); p.swr = w == null || w <= 0 ? 4 : Math.min(10, w);
+  p.age = g("p-age"); p.target = g("p-target");
+  if (S.settings.sample) S.settings.sample = false;
+  save();
+  var hp = document.getElementById("p-save-help");
+  if (hp) hp.textContent = 'Leave blank to use take-home minus spending (' + money((p.income || 0) - (p.spend || 0)) + '). Count your 401(k), 457 or IRA money too if it isn’t in take-home.';
+}
+document.addEventListener("input", function(e){
+  var t = e.target;
+  if (t.closest && t.closest("#planForm")) readPlan();
+  if (t.closest && t.closest("#dplanForm")) {
+    var dp = S.dplan;
+    if (t.id === "d-budget") dp.budget = num(t.value);
+    if (t.id === "d-strat") dp.strategy = t.value;
+    if (t.id === "d-incMort") dp.incMort = t.checked;
+    if (t.id === "d-inCount") dp.inCount = t.checked;
+    S.settings.sample = false; save();
+    if (t.id !== "d-budget") render();
+    return;
+  }
+  if (t.id === "dextra") { debtExtra = +t.value; $("#dextraV").textContent = money(debtExtra); $("#dextraRes").innerHTML = extraText(); return; }
+  if (t.id === "cut" || t.id === "more") {
+    if (t.id === "cut") whatCut = +t.value; else whatMore = +t.value;
+    $("#cutV").textContent = money(whatCut); $("#moreV").textContent = money(whatMore);
+    $("#whatRes").innerHTML = whatText();
+  }
+});
+document.addEventListener("change", function(e){
+  var t = e.target;
+  if (t.closest && t.closest("#planForm") && t.getAttribute("inputmode") === "decimal" && /^p-(income|spend|save|invested|other|cash|home)$/.test(t.id)) { var n = num(t.value); if (n != null) t.value = Math.round(n).toLocaleString("en-US"); }
+  if (t.id === "d-budget") { render(); return; }
+  if (t.id === "d-strat" || t.id === "d-incMort" || t.id === "d-inCount") return;
+  if (t.id === "restoreFile" && t.files && t.files[0]) {
+    var fr = new FileReader(); fr.onload = function(){ showFlash(restoreFrom(String(fr.result))); }; fr.readAsText(t.files[0]);
+  }
+});
+document.addEventListener("submit", function(e){
+  e.preventDefault();
+  var f = e.target;
+  if (f.id === "goalForm") {
+    var name = $("#g-name").value.trim(), target = num($("#g-target").value);
+    if (!name || !target) { var box = $("#delAsk"); box.innerHTML = '<p class="flash">Give the goal a name and a target.</p>'; return; }
+    var id = f.dataset.id, g = { id:id || uid(), name:name.slice(0, 60), target:target, saved:num($("#g-saved").value) || 0, due:$("#g-due").value || "" };
+    if (id) S.goals = S.goals.map(function(x){ return x.id === id ? g : x; }); else S.goals.push(g);
+    save(); closeSheet(); render();
+  } else if (f.id === "debtForm") {
+    var dn = $("#dd-name").value.trim(), dbal = num($("#dd-bal").value);
+    if (!dn || dbal == null) { $("#delAsk").innerHTML = '<p class="flash">Give the debt a name and a balance.</p>'; return; }
+    var did = f.dataset.id, old = S.debts.filter(function(x){ return x.id === did; })[0] || {};
+    var pend = $("#dd-pend").value || "", apr = num($("#dd-apr").value);
+    var dd = Object.assign({}, old, { id:did || uid(), name:dn.slice(0, 40), kind:$("#dd-kind").value, bal:dbal, apr:apr || 0, min:num($("#dd-min").value) || 0, limit:num($("#dd-limit").value), promoApr:num($("#dd-papr").value), promoEnd:pend });
+    dd.needsRate = !!(pend && !apr);
+    if (did) S.debts = S.debts.map(function(x){ return x.id === did ? dd : x; }); else S.debts.push(dd);
+    S.settings.sample = false; save(); closeSheet(); render();
+  } else if (f.id === "balForm") {
+    S.debts.forEach(function(x){ var el = document.getElementById("bal-" + x.id); if (el) { var v = num(el.value); if (v != null) x.bal = v; } });
+    S.settings.sample = false; save(); closeSheet(); showFlash("Balances updated.");
+  } else if (f.id === "checkForm") {
+    var d = $("#c-date").value, bal = num($("#c-bal").value);
+    if (!/^\d{4}-\d{2}$/.test(d) || bal == null) { showFlash("Add the month and the balance."); return; }
+    S.checks = S.checks.filter(function(c){ return c.date.slice(0, 7) !== d; });
+    var cash = num($("#c-cash").value), debt = num($("#c-debt").value);
+    S.checks.push({ id:uid(), date:d, bal:bal, cash:cash, debt:debt, home:S.plan.home || null, note:$("#c-note").value.trim().slice(0, 120) });
+    var latest = S.checks.reduce(function(a, c){ return !a || c.date > a.date ? c : a; }, null);
+    var isLatest = latest.date === d;
+    if (isLatest) { S.plan.invested = bal; if (cash != null) S.plan.cash = cash; }
+    S.settings.sample = false; save();
+    showFlash("Logged " + monthLabel(parseMonth(d)) + "." + (isLatest ? " Invested now is " + money(bal) + "." : ""));
+  }
+});
+document.addEventListener("click", function(e){
+  var t = e.target.closest ? e.target.closest("button") : null; if (!t) { if (e.target.id === "sheet") closeSheet(); return; }
+  if (t.dataset.tab) { setTab(t.dataset.tab); return; }
+  if (t.dataset.key) { pinKey(t.dataset.key); return; }
+  if (t.id === "hideBtn") { S.settings.hide = !S.settings.hide; save(); render(); return; }
+  var a = t.dataset.act, goalEl = t.closest(".goal"), gid = goalEl ? goalEl.dataset.id : null, goal = S.goals.filter(function(g){ return g.id === gid; })[0];
+  switch (a) {
+    case "goPlan": setTab("plan"); break;
+    case "sample": loadSample(); render(); break;
+    case "clearSample": clearSample(); flash = "Sample numbers cleared."; render(); break;
+    case "newGoal": goalSheet(null); break;
+    case "newDebt": debtSheet(null); break;
+    case "editDebt": var dr = t.closest(".drow"); debtSheet(S.debts.filter(function(x){ return x.id === (dr && dr.dataset.id); })[0]); break;
+    case "delDebt": $("#delAsk").innerHTML = '<p class="flash">Delete this debt for good? <button class="btn danger" type="button" data-act="delDebtYes" style="margin-left:8px">Delete</button></p>'; break;
+    case "delDebtYes": var xid = $("#debtForm").dataset.id; S.debts = S.debts.filter(function(x){ return x.id !== xid; }); save(); closeSheet(); render(); break;
+    case "updBal": balSheet(); break;
+    case "paste": pasteRows = null; pasteSheet(); break;
+    case "pasteRead": pasteRows = parsePaste($("#pasteText").value); $("#pasteOut").innerHTML = pastePreview(); break;
+    case "pasteAdd": case "pasteReplace":
+      if (!pasteRows || !pasteRows.length) break;
+      if (a === "pasteReplace" || S.settings.sample) S.debts = [];
+      if (S.settings.sample) { clearSample(); }
+      S.debts = S.debts.concat(pasteRows); var nAdd = pasteRows.length; pasteRows = null; save(); closeSheet(); setTab("debts"); showFlash("Added " + nAdd + (nAdd === 1 ? " debt." : " debts.") + " Check each one’s monthly payment and rate."); break;
+    case "editGoal": goalSheet(goal); break;
+    case "closeSheet": closeSheet(); break;
+    case "delGoal": $("#delAsk").innerHTML = '<p class="flash">Delete this goal for good? <button class="btn danger" type="button" data-act="delGoalYes" style="margin-left:8px">Delete</button></p>'; break;
+    case "delGoalYes": var fid = $("#goalForm").dataset.id; S.goals = S.goals.filter(function(g){ return g.id !== fid; }); save(); closeSheet(); render(); break;
+    case "addMoney": var box = goalEl.querySelector(".addin"); box.hidden = !box.hidden; if (!box.hidden) box.querySelector("input").focus(); break;
+    case "addMoneySave": var amt = num(goalEl.querySelector(".addAmt").value); if (goal && amt) { goal.saved = Math.round(((goal.saved || 0) + amt) * 100) / 100; save(); render(); } break;
+    case "delCheck": var row = t.closest(".row"), cid = row && row.dataset.id; S.checks = S.checks.filter(function(c){ return c.id !== cid; }); save(); showFlash("Check-in deleted."); break;
+    case "backup": backupNow(); break;
+    case "snooze": var d = now(); d.setDate(d.getDate() + 7); S.settings.snooze = ymd(d); save(); render(); break;
+    case "copyBackup": copyBackup(); break;
+    case "restore": var rf = $("#restoreFile"); if (rf) rf.click();
+      $("#backupOut").innerHTML = '<div class="field" style="margin-top:12px"><label for="restoreText">Or paste backup text</label><div class="in"><textarea id="restoreText" rows="4"></textarea></div></div><div class="btns"><button class="btn" type="button" data-act="restorePaste">Restore from text</button></div><p class="note">Restoring replaces what’s in the app now.</p>'; break;
+    case "restorePaste": showFlash(restoreFrom($("#restoreText").value)); break;
+    case "eraseAsk": $("#eraseBox").innerHTML = '<p class="flash">This can’t be undone unless you have a backup. <button class="btn danger" type="button" data-act="eraseYes" style="margin-left:8px">Erase</button></p>'; break;
+    case "eraseYes": S = blank(); save(); whatCut = 0; whatMore = 0; flash = "Everything erased."; render(); break;
+    case "setPin": if (S.settings.pinHash) showLock("verifyChange"); else showLock("set1"); break;
+    case "removePin": showLock("verifyRemove"); break;
+    case "pinCancel": $("#lock").hidden = true; break;
+    case "forgot": $("#forgotBox").innerHTML = eraseAsk ? '' : '<p class="lockmsg" style="max-width:300px;text-align:center">The only way past a forgotten passcode is to erase this app’s numbers and restore a backup.</p><button type="button" class="link" data-act="forgotErase">Erase and start over</button>'; eraseAsk = !eraseAsk; break;
+    case "forgotErase": S = blank(); save(); $("#lock").hidden = true; setTab("plan"); showFlash("Erased. Restore a backup below if you have one."); break;
+  }
+});
+window.addEventListener("hashchange", function(){ var h = location.hash.slice(1); if (["home","debts","goals","checks","plan"].indexOf(h) >= 0) setTab(h); });
+
+/* ---------- start ---------- */
+// The shared preview opens with sample numbers; the real app starts empty.
+if (inFrame && !hadData) loadSample();
+render();
+lockIfNeeded();
+if ("serviceWorker" in navigator && !inFrame && location.protocol === "https:") { try { navigator.serviceWorker.register("sw.js").catch(function(){}); } catch(e){} }
+window.__fl = { S:function(){ return S; }, model:model, debtSim:debtSim, parsePaste:parsePaste, render:function(){ render(); }, setTab:setTab };
+}
+</script>
+</body>
+</html>
