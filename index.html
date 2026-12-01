@@ -1122,7 +1122,7 @@ document.addEventListener("click", function(e){
       $("#backupOut").innerHTML = '<div class="field" style="margin-top:12px"><label for="restoreText">Or paste backup text</label><div class="in"><textarea id="restoreText" rows="4"></textarea></div></div><div class="btns"><button class="btn" type="button" data-act="restorePaste">Restore from text</button></div><p class="note">Restoring replaces what’s in the app now.</p>'; break;
     case "restorePaste": showFlash(restoreFrom($("#restoreText").value)); break;
     case "eraseAsk": $("#eraseBox").innerHTML = '<p class="flash">This can’t be undone unless you have a backup. <button class="btn danger" type="button" data-act="eraseYes" style="margin-left:8px">Erase</button></p>'; break;
-    case "eraseYes": S = blank(); save(); whatCut = 0; whatMore = 0; flash = "Everything erased."; render(); break;
+    case "eraseYes": S = blank(); save(); whatCut = 0; whatMore = 0; wbMsg = ""; flash = "Everything erased."; render(); break;
     case "setPin": if (S.settings.pinHash) showLock("verifyChange"); else showLock("set1"); break;
     case "removePin": showLock("verifyRemove"); break;
     case "pinCancel": $("#lock").hidden = true; break;
