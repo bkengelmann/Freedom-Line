@@ -649,40 +649,48 @@ function xmlDoc(s){ return new DOMParser().parseFromString(s, "application/xml")
 function tags(el, name){ return Array.prototype.slice.call(el.getElementsByTagNameNS("*", name)); }
 function colIndex(ref){ var m = /^([A-Z]+)/.exec(ref || ""), n = 0; if (!m) return 0; for (var i = 0; i < m[1].length; i++) n = n * 26 + m[1].charCodeAt(i) - 64; return n - 1; }
 // Resolves to { rows, date1904 } for the sheet called name, or null if it isn't there.
-function readSheet(buffer, name){
+function readBook(buffer){
   var bytes = new Uint8Array(buffer), ents;
   try { ents = unzipEntries(bytes); } catch(e){ return Promise.reject(new Error("notzip")); }
   if (!ents["xl/workbook.xml"]) return Promise.reject(new Error("notzip"));
   var get = function(p){ return ents[p] ? unzipRead(bytes, ents[p]) : Promise.resolve(""); };
   return Promise.all([get("xl/workbook.xml"), get("xl/_rels/workbook.xml.rels"), get("xl/sharedStrings.xml")]).then(function(r){
     var wb = xmlDoc(r[0]), rels = xmlDoc(r[1] || "<x/>"), date1904 = tags(wb, "workbookPr").some(function(p){ return /^(1|true)$/.test(p.getAttribute("date1904") || ""); });
-    var sheet = tags(wb, "sheet").filter(function(s){ return (s.getAttribute("name") || "").trim().toLowerCase() === name.toLowerCase(); })[0];
-    if (!sheet) return null;
-    var rid = sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || sheet.getAttribute("r:id");
-    var rel = tags(rels, "Relationship").filter(function(x){ return x.getAttribute("Id") === rid; })[0];
-    if (!rel) return null;
-    var target = rel.getAttribute("Target").replace(/^\//, "");
-    if (!/^xl\//.test(target)) target = "xl/" + target;
     var shared = r[2] ? tags(xmlDoc(r[2]), "si").map(function(si){ return tags(si, "t").map(function(t){ return t.textContent; }).join(""); }) : [];
-    return get(target).then(function(sx){
-      if (!sx) return null;
-      var rows = [];
-      tags(xmlDoc(sx), "row").forEach(function(row){
-        var ri = (+row.getAttribute("r") || rows.length + 1) - 1, vals = [];
-        tags(row, "c").forEach(function(c){
-          var t = c.getAttribute("t") || "n", v = tags(c, "v")[0], val = null, ci = colIndex(c.getAttribute("r"));
-          if (t === "s") val = v ? (shared[+v.textContent] || "") : "";
-          else if (t === "inlineStr") val = tags(c, "t").map(function(x){ return x.textContent; }).join("");
-          else if (t === "str") val = v ? v.textContent : "";
-          else if (t === "b") val = v ? v.textContent === "1" : null;
-          else if (t === "e") val = null;
-          else val = v && v.textContent !== "" ? +v.textContent : null;
-          vals[ci] = val;
-        });
-        rows[ri] = vals;
-      });
-      return { rows:rows, date1904:date1904 };
+    var list = tags(wb, "sheet").map(function(sh){
+      var rid = sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || sh.getAttribute("r:id");
+      var rel = tags(rels, "Relationship").filter(function(x){ return x.getAttribute("Id") === rid; })[0];
+      var target = rel ? rel.getAttribute("Target").replace(/^\//, "") : "";
+      if (target && !/^xl\//.test(target)) target = "xl/" + target;
+      return { name:(sh.getAttribute("name") || "").trim(), target:target };
     });
+    return Promise.all(list.map(function(sh){ return sh.target ? get(sh.target) : Promise.resolve(""); })).then(function(xs){
+      return { date1904:date1904, sheets:list.map(function(sh, i){ return { name:sh.name, rows:xs[i] ? sheetRows(xs[i], shared) : [] }; }) };
+    });
+  });
+}
+function sheetRows(sx, shared){
+  var rows = [];
+  tags(xmlDoc(sx), "row").forEach(function(row){
+    var ri = (+row.getAttribute("r") || rows.length + 1) - 1, vals = [];
+    tags(row, "c").forEach(function(c){
+      var t = c.getAttribute("t") || "n", v = tags(c, "v")[0], val = null, ci = colIndex(c.getAttribute("r"));
+      if (t === "s") val = v ? (shared[+v.textContent] || "") : "";
+      else if (t === "inlineStr") val = tags(c, "t").map(function(x){ return x.textContent; }).join("");
+      else if (t === "str") val = v ? v.textContent : "";
+      else if (t === "b") val = v ? v.textContent === "1" : null;
+      else if (t === "e") val = null;
+      else val = v && v.textContent !== "" ? +v.textContent : null;
+      vals[ci] = val;
+    });
+    rows[ri] = vals;
+  });
+  return rows;
+}
+function readSheet(buffer, name){
+  return readBook(buffer).then(function(b){
+    var sh = b.sheets.filter(function(x){ return x.name.toLowerCase() === name.toLowerCase(); })[0];
+    return sh ? { rows:sh.rows, date1904:b.date1904 } : null;
   });
 }
 var PROMO_RE = /(\d+(?:\.\d+)?)\s*%\s*(?:apr\s*)?(?:until|thru|through|to|till|→|->)\s*(\d{1,2})\s*\/\s*(?:\d{1,2}\s*\/\s*)?(\d{2,4})/i;
@@ -710,7 +718,7 @@ function parseWorkbook(sheet){
       if (key === "budget") out.budget = Math.round(v * 100) / 100; else out.plan[key] = Math.round(v * 100) / 100;
     } else if (sec === "debts") {
       if (!hdr) { if (al === "name") hdr = true; continue; }
-      if (!a) continue;
+      if (!a || /^totals?$/.test(al)) continue;
       var bal = cellNum(r[2]); if (bal == null) { out.empty++; continue; }
       if (bal <= 0.005) continue;
       var kind = String(r[1] || "").trim().toLowerCase(); if (!KINDS[kind]) kind = /mortgage/i.test(a) ? "mortgage" : "card";
@@ -727,6 +735,23 @@ function parseWorkbook(sheet){
   }
   out.hist = Object.keys(byMonth).sort().map(function(k){ return byMonth[k]; });
   return out;
+}
+function parseBook(b){
+  var fl = b.sheets.filter(function(x){ return x.name.toLowerCase() === "freedom line"; });
+  var use = fl.length ? fl : b.sheets, out = { plan:{}, budget:null, debts:[], hist:[], empty:0 }, byMonth = {};
+  use.forEach(function(sh){
+    var w = parseWorkbook({ rows:sh.rows, date1904:b.date1904 });
+    Object.keys(w.plan).forEach(function(k){ out.plan[k] = w.plan[k]; });
+    if (w.budget != null) out.budget = w.budget;
+    out.debts = out.debts.concat(w.debts); out.empty += w.empty;
+    w.hist.forEach(function(h){ byMonth[h.date] = h; });
+  });
+  out.hist = Object.keys(byMonth).sort().map(function(k){ return byMonth[k]; });
+  return out;
+}
+function sheetList(b){
+  var n = b.sheets.map(function(x){ return x.name; });
+  return n.length > 4 ? n.slice(0, 3).join(", ") + " and " + (n.length - 3) + " more" : n.join(", ");
 }
 function applyWorkbook(w){
   if (S.settings.sample) clearSample();
@@ -748,11 +773,11 @@ function applyWorkbook(w){
 }
 function importWorkbook(file){
   var done = function(msg){ setTab("plan"); wbMsg = msg; render(); };
-  file.arrayBuffer().then(function(buf){ return readSheet(buf, "Freedom Line"); }).then(function(sheet){
-    if (!sheet) { done("That workbook doesn’t have a Freedom Line sheet. Nothing was changed."); return; }
-    var w = parseWorkbook(sheet);
+  file.arrayBuffer().then(readBook).then(function(b){
+    var w = parseBook(b);
     if (!w.debts.length && !Object.keys(w.plan).length && !w.hist.length) {
-      done(w.empty ? "The Freedom Line sheet has no saved values yet. Open the workbook in Excel, save it, then try again." : "Nothing to read on the Freedom Line sheet. Nothing was changed.");
+      done(w.empty ? "The workbook has no saved values yet. Open it in Excel, save it, then try again. Nothing was changed." :
+        "That workbook doesn’t have the Plan, Debts and Net worth tabs Freedom Line reads. Its tabs are " + sheetList(b) + ". Pick the Freedom Line workbook instead. Nothing was changed.");
       return;
     }
     done(applyWorkbook(w));
@@ -763,7 +788,7 @@ function importWorkbook(file){
 }
 function workbookCard(){
   var st = S.settings;
-  return '<section class="card"><h2>Your workbook</h2><p>Update the app from the Freedom Line sheet in your Excel workbook. Save the workbook to Files, OneDrive or iCloud Drive, then pick it here. It’s read on this phone and never uploaded.</p>' +
+  return '<section class="card"><h2>Your workbook</h2><p>Update the app from your finance workbook: its Plan, Debts and Net worth tabs. Save the workbook to Files, OneDrive or iCloud Drive, then pick it here. It’s read on this phone and never uploaded.</p>' +
     '<p class="note">' + (st.lastImport ? 'Last updated from it ' + esc(st.lastImport) + '.' : 'Not used yet.') + ' Debts, plan figures and net worth history are replaced each time. Goals and your own check-ins stay.</p>' +
     '<div class="btns"><button class="btn primary" type="button" data-act="wbPick">Update from workbook</button></div>' +
     (wbMsg ? '<p class="flash" id="wbMsg">' + esc(wbMsg) + '</p>' : '') + '</section>';
@@ -1113,7 +1138,7 @@ if (inFrame && !hadData) loadSample();
 render();
 lockIfNeeded();
 if ("serviceWorker" in navigator && !inFrame && location.protocol === "https:") { try { navigator.serviceWorker.register("sw.js").catch(function(){}); } catch(e){} }
-window.__fl = { S:function(){ return S; }, model:model, debtSim:debtSim, parsePaste:parsePaste, readSheet:readSheet, parseWorkbook:parseWorkbook, importWorkbook:importWorkbook, render:function(){ render(); }, setTab:setTab };
+window.__fl = { S:function(){ return S; }, model:model, debtSim:debtSim, parsePaste:parsePaste, readSheet:readSheet, readBook:readBook, parseBook:parseBook, parseWorkbook:parseWorkbook, importWorkbook:importWorkbook, render:function(){ render(); }, setTab:setTab };
 }
 </script>
 </body>
