@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Freedom Line">
@@ -155,6 +155,11 @@ pre.backup{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height
 .legend .lnow::before{background:var(--ink)}
 .legend .lpromo::before{width:6px;background:var(--yellow);outline:1.5px solid var(--ink)}
 @media (prefers-reduced-motion: no-preference){.fig .grow{transition:opacity .4s}}
+/* no zoom: double taps and pinches do nothing, and fields are 16px so iOS doesn't zoom on focus */
+html,body,button,a,input,select,textarea,label,nav,.lock,.sheet{touch-action:manipulation}
+input:not([type=range]):not([type=checkbox]),select,textarea{font-size:16px!important}
+a.btn{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
+.lock .bio{min-height:48px;padding:8px 18px;border:1px solid #3d3d39;background:#22221f;color:var(--lock-ink);border-radius:2px;font-size:16px}
 </style>
 </head>
 <body>
@@ -192,7 +197,7 @@ var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov",
 /* ---------- storage ---------- */
 function blank(){
   return { v:1, plan:{ income:null, spend:null, save:null, invested:null, cash:null, home:null, other:null, ret:5, swr:4, age:null, target:null },
-    goals:[], checks:[], debts:[], dplan:{ budget:null, strategy:"promo", incMort:false, inCount:true }, settings:{ pinHash:"", pinSalt:"", lastBackup:"", snooze:"", hide:false, sample:false, created:today() } };
+    goals:[], checks:[], debts:[], dplan:{ budget:null, strategy:"promo", incMort:false, inCount:true }, settings:{ pinHash:"", pinSalt:"", bioId:"", lockAfter:60, wbSnooze:"", lastBackup:"", snooze:"", hide:false, sample:false, created:today() } };
 }
 var S = blank();
 var hadData = false;
@@ -279,17 +284,19 @@ function debtsOn(){ return S.dplan.inCount !== false && S.debts.some(function(d)
 
 /* ---------- FI math ---------- */
 var MAXM = 1200;
-function model(p, cut, more){
-  cut = cut || 0; more = more || 0;
+function model(p, cut, more, dx){
+  cut = cut || 0; more = more || 0; dx = dx || 0;
   var income = p.income || 0, spend = Math.max(0, (p.spend || 0) - cut), other = p.other || 0;
   var baseSave = p.save != null ? p.save : income - (p.spend || 0);
   var C = baseSave + cut + more;
   var R = (p.ret == null ? 5 : p.ret) / 100, swr = (p.swr || 4) / 100;
   var rm = Math.pow(1 + R, 1 / 12) - 1;
-  var D = debtsOn() ? debtSim(0) : null;
+  if (!debtsOn()) dx = 0;
+  var D = debtsOn() ? debtSim(dx) : null;
   // Once a debt is gone its payment stops: spending drops and that money is invested instead.
+  // An extra payment (dx) comes out of investing until the debts are gone; it isn't spending, so it doesn't lower the freedom number.
   var freed = function(m){ if (!D) return 0; if (m < D.paid.length) return Math.max(0, D.total0 - D.paid[m]); return D.done ? D.total0 : 0; };
-  var Tm = function(m){ return Math.max(0, spend - freed(m) - other) * 12 / swr; };
+  var Tm = function(m){ return Math.max(0, spend - Math.max(0, freed(m) - dx) - other) * 12 / swr; };
   var B0 = p.invested || 0;
   var b = B0, months = null, marks = { 25:null, 50:null, 75:null }, bal = [];
   var coast = null, tgtM = (p.age != null && p.target != null && p.target > p.age) ? Math.round((p.target - p.age) * 12) : null;
@@ -302,7 +309,7 @@ function model(p, cut, more){
       if (coast == null && tgtM != null && m <= tgtM && b * Math.pow(1 + rm, tgtM - m) >= Ttgt) coast = m;
       if (months == null && b >= T) months = m;
     }
-    b = b * (1 + rm) + C + freed(m);
+    b = b * (1 + rm) + C - dx + freed(m);
   }
   var Tfi = months != null ? Tm(months) : Tm(MAXM);
   var rate = income > 0 ? (baseSave + cut + more) / (income + more) * 100 : null;
@@ -311,7 +318,7 @@ function model(p, cut, more){
 function ready(){ var p = S.plan; return p.spend != null && p.spend > 0 && (p.income != null || p.save != null); }
 
 /* ---------- views ---------- */
-var tab = "home", flash = "", wbMsg = "", whatCut = 0, whatMore = 0;
+var tab = "home", flash = "", wbMsg = "", whatCut = 0, whatMore = 0, debtExtra = 0;
 function setTab(t){ tab = t; flash = ""; wbMsg = ""; document.querySelectorAll("#tabs button").forEach(function(b){ if (b.dataset.tab === t) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }); render(); window.scrollTo(0, 0); }
 function render(){
   $("#hideBtn").setAttribute("aria-pressed", S.settings.hide ? "true" : "false");
@@ -331,6 +338,11 @@ function backupDue(){
   var days = (now() - new Date(ref + "T12:00:00")) / 864e5;
   return S.settings.lastBackup ? days > 30 : days > 3;
 }
+function wbDue(){
+  var st = S.settings;
+  if (!st.lastImport || (st.wbSnooze && st.wbSnooze > today())) return false;
+  return (now() - new Date(st.lastImport + "T12:00:00")) / 864e5 >= 28;
+}
 function homeHTML(){
   if (!ready()) {
     return '<div class="empty"><h1>Years to freedom</h1><p>Add what you take home and what you spend each month, plus what you have invested, and this works out when your investments could cover your spending.</p>' +
@@ -338,6 +350,7 @@ function homeHTML(){
       '<p class="note">Everything stays on this phone. Nothing is sent anywhere.</p></div>';
   }
   var p = S.plan, M = model(p), start = now(), h = "";
+  if (wbDue()) h += '<div class="banner" id="wbBanner"><span>It’s been a month since you updated from your workbook.</span><span class="btns"><button type="button" data-act="wbPick">Update now</button><button type="button" data-act="wbLater">Later</button></span></div>';
   if (backupDue()) h += '<div class="banner" id="backupBanner"><span>Time to back up your numbers.</span><span class="btns"><button type="button" data-act="backup">Back up</button><button type="button" data-act="snooze">Later</button></span></div>';
   h += '<h1>Years to freedom</h1>';
   if (M.months === 0) h += '<p class="count words">You’re there</p><p class="sub">Your investments already cover your spending at a <b>' + pct(p.swr, 2) + '</b> withdrawal rate.</p>';
@@ -360,8 +373,9 @@ function homeHTML(){
   h += '<section class="card"><h2>What if</h2>' +
     '<div class="slider"><label for="cut">Spend less each month <b id="cutV">' + money(whatCut) + '</b></label><input type="range" id="cut" min="0" max="1500" step="25" value="' + whatCut + '"></div>' +
     '<div class="slider"><label for="more">Save more each month <b id="moreV">' + money(whatMore) + '</b></label><input type="range" id="more" min="0" max="2000" step="25" value="' + whatMore + '"></div>' +
+    (M.D && M.D.hasNon && M.D.months != null ? '<div class="slider"><label for="dx">Pay extra on debts each month <b id="dxV">' + money(debtExtra) + '</b></label><input type="range" id="dx" min="0" max="1500" step="25" value="' + debtExtra + '"></div>' : '') +
     '<div class="result" id="whatRes">' + whatText() + '</div>' +
-    '<p class="note">Spending less counts twice: you save more now and need less later.</p></section>';
+    '<p class="note">Spending less counts twice: you save more now and need less later.' + (M.D && M.D.hasNon && M.D.months != null ? ' Extra on debts comes out of what you invest until they’re gone; to pay it from spending instead, move Spend less by the same amount.' : '') + '</p></section>';
   // milestones
   h += '<section class="card"><h2>Milestones</h2>' + milestones(M, start) + '</section>';
   // sensitivity
@@ -373,13 +387,23 @@ function homeHTML(){
   h += '<p class="note">Today’s dollars. Assumes ' + pct(p.ret, 1) + ' yearly growth after inflation, a ' + pct(p.swr, 2) + ' withdrawal rate' + (p.other ? ' and ' + money(p.other) + ' a month of pension or other income' : '') + '.' + (M.D ? ' As each debt is paid off, its payment goes to investing and comes out of your spending.' : '') + ' Change these on Plan.</p>';
   return h;
 }
-function whatText(){
-  var p = S.plan, base = model(p), w = model(p, whatCut, whatMore), start = now();
-  if (!whatCut && !whatMore) return 'Move a slider to see how much sooner you could be free.';
-  if (w.months == null) return 'Still not in sight at these numbers.';
+function freeLine(base, w, start){
+  if (w.months == null) return 'Freedom not in sight at these numbers.';
   var saved = base.months == null ? null : base.months - w.months;
-  return 'Free around <b>' + monthLabel(addMonths(start, w.months)) + '</b>' + (saved == null ? '' : saved > 0 ? ', <b>' + dur(saved) + '</b> sooner.' : saved === 0 ? ', the same month.' : '.') +
-    ' Freedom number ' + money(w.T) + ', savings rate ' + (w.rate == null ? "—" : pct(w.rate)) + '.';
+  return 'Free around <b>' + monthLabel(addMonths(start, w.months)) + '</b>' + (saved == null ? '.' : saved > 0 ? ', <b>' + dur(saved) + '</b> sooner.' : saved === 0 ? ', the same month.' : ', <b>' + dur(-saved) + '</b> later.');
+}
+function debtLine(dx){
+  var a = debtSim(0), b = debtSim(dx);
+  if (b.months == null) return 'Debts still not paid off in sight.';
+  var sooner = a.months == null ? null : a.months - b.months;
+  return 'Debt-free <b>' + monthLabel(addMonths(now(), b.months)) + '</b>' + (sooner ? ', <b>' + dur(sooner) + '</b> sooner' : '') + ', with ' + money(Math.max(0, a.interest - b.interest)) + ' less interest.';
+}
+function whatText(){
+  var p = S.plan, start = now();
+  if (!whatCut && !whatMore && !debtExtra) return 'Move a slider to see how much sooner you could be free.';
+  var base = model(p), w = model(p, whatCut, whatMore, debtExtra);
+  return (debtExtra && debtsOn() ? debtLine(debtExtra) + ' ' : '') + freeLine(base, w, start) +
+    (w.months != null ? ' Freedom number ' + money(w.T) + ', savings rate ' + (w.rate == null ? "—" : pct(w.rate)) + '.' : '');
 }
 function milestones(M, start){
   var p = S.plan, rows = [], i;
@@ -462,7 +486,7 @@ var ro = null;
 try { ro = new ResizeObserver(function(){ if (tab === "home" && ready()) drawChart(); }); } catch(e){}
 function watchFig(){ var f = $("#fig"); if (ro && f) { ro.disconnect(); ro.observe(f); } }
 
-var debtExtra = 0, pasteRows = null;
+var pasteRows = null;
 var KINDS = { card:"Card", loan:"Loan", heloc:"HELOC", mortgage:"Mortgage" };
 var STRATS = { promo:"Promo-aware avalanche", avalanche:"Avalanche (highest rate first)", snowball:"Snowball (smallest balance first)" };
 function rateText(d){
@@ -535,11 +559,10 @@ function mortInterest(){
   var keep = S.debts; S.debts = keep.filter(isMort); var r = debtSim(0).interest; S.debts = keep; return r;
 }
 function extraText(){
-  if (!debtExtra) return 'Move the slider to see how much sooner you’d be debt-free.';
-  var a = debtSim(0), b = debtSim(debtExtra);
-  if (b.months == null) return 'Still not in sight.';
-  var sooner = a.months == null ? null : a.months - b.months;
-  return 'Debt-free <b>' + monthLabel(addMonths(now(), b.months)) + '</b>' + (sooner ? ', <b>' + dur(sooner) + '</b> sooner' : '') + ', with ' + money(Math.max(0, a.interest - b.interest)) + ' less interest.';
+  if (!debtExtra) return 'Move the slider to see how much sooner you’d be debt-free, and what it does to your freedom date.';
+  var h = debtLine(debtExtra);
+  if (ready() && debtsOn()) h += ' ' + freeLine(model(S.plan), model(S.plan, 0, 0, debtExtra), now()) + ' The extra comes out of what you invest.';
+  return h;
 }
 function debtSheet(d){
   var isNew = !d; d = d || { id:"", name:"", kind:"card", bal:null, apr:null, min:null, promoApr:null, promoEnd:"", limit:null };
@@ -763,7 +786,7 @@ function applyWorkbook(w){
   S.checks = S.checks.filter(function(c){ return c.src !== "wb"; });
   var added = 0;
   w.hist.forEach(function(h){ if (manual[h.date]) return; S.checks.push({ id:uid(), date:h.date, bal:null, cash:h.cash, debt:h.debt, home:null, note:"", src:"wb" }); added++; });
-  S.settings.lastImport = today(); save();
+  S.settings.lastImport = today(); S.settings.wbSnooze = ""; save();
   var parts = [];
   if (w.debts.length) parts.push(w.debts.length + (w.debts.length === 1 ? " debt" : " debts"));
   if (keys.length) parts.push(keys.length + " plan " + (keys.length === 1 ? "figure" : "figures"));
@@ -790,7 +813,8 @@ function workbookCard(){
   var st = S.settings;
   return '<section class="card"><h2>Your workbook</h2><p>Update the app from your finance workbook: its Plan, Debts and Net worth tabs. Save the workbook to Files, OneDrive or iCloud Drive, then pick it here. It’s read on this phone and never uploaded.</p>' +
     '<p class="note">' + (st.lastImport ? 'Last updated from it ' + esc(st.lastImport) + '.' : 'Not used yet.') + ' Debts, plan figures and net worth history are replaced each time. Goals and your own check-ins stay.</p>' +
-    '<div class="btns"><button class="btn primary" type="button" data-act="wbPick">Update from workbook</button></div>' +
+    '<div class="btns"><button class="btn primary" type="button" data-act="wbPick">Update from workbook</button><a class="btn" id="icsLink" href="' + esc(new URL("reminder.ics", location.href).href) + '" target="_blank" rel="noopener">Add monthly reminder</a></div>' +
+    '<p class="note">The reminder goes in your calendar on the 1st of each month at 6 PM; change the time there. The app also nudges you here when it’s been a month.</p>' +
     (wbMsg ? '<p class="flash" id="wbMsg">' + esc(wbMsg) + '</p>' : '') + '</section>';
 }
 function goalsHTML(){
@@ -879,14 +903,26 @@ function planHTML(){
     '<div class="pair">' + field("p-age", "Your age", p.age, "") + field("p-target", "Free by age (optional)", p.target, "") + '</div>' +
     '</form>' + sampleNote();
   if (st.sample) h += '<div class="btns"><button class="btn" type="button" data-act="clearSample">Clear sample numbers</button></div>';
-  h += '<section class="card"><h2>Passcode</h2>' + (st.pinHash ?
-    '<p>On. Freedom Line locks when you open it and after a minute away.</p><div class="btns"><button class="btn" type="button" data-act="setPin">Change passcode</button><button class="btn quiet" type="button" data-act="removePin">Turn off</button></div>' :
-    '<p>Off. Add a 4-digit passcode so nobody can see your numbers by picking up your phone.</p><div class="btns"><button class="btn primary" type="button" data-act="setPin">Set passcode</button></div>') + '</section>';
+  h += lockCard();
   h += '<section class="card"><h2>Backup</h2><p>Your numbers live only in this app on this phone. Removing it from your Home Screen erases them, so keep a backup in Files or iCloud Drive.</p>' +
     '<p class="note">' + (st.lastBackup ? 'Last backup ' + esc(st.lastBackup) + '.' : 'Never backed up.') + '</p>' +
     '<div class="btns"><button class="btn primary" type="button" data-act="backup">Back up now</button><button class="btn" type="button" data-act="copyBackup">Copy backup text</button><button class="btn" type="button" data-act="restore">Restore</button></div>' +
     '<input type="file" id="restoreFile" accept=".json,application/json,text/plain" hidden><div id="backupOut"></div>' + (flash ? '<p class="flash" id="flash">' + esc(flash) + '</p>' : '') + '</section>';
   h += '<section class="card"><h2>Start over</h2><p>Erase every number, goal and check-in in this app.</p><div class="btns"><button class="btn danger" type="button" data-act="eraseAsk">Erase everything</button></div><div id="eraseBox"></div></section>';
+  return h;
+}
+
+function lockCard(){
+  var st = S.settings, la = lockDelay();
+  if (!st.pinHash) return '<section class="card"><h2>Lock</h2><p>Off. Add a 4-digit passcode so nobody can see your numbers by picking up your phone. Face ID can unlock it once it’s on.</p><div class="btns"><button class="btn primary" type="button" data-act="setPin">Set passcode</button></div></section>';
+  var h = '<section class="card"><h2>Lock</h2><p>On. Freedom Line locks when you open it' + (la ? ' and after ' + (la === 60 ? 'a minute' : la / 60 + ' minutes') + ' away.' : ' and whenever you leave it.') + '</p>' +
+    '<div class="field"><label for="lockAfter">Lock again after</label><div class="in"><select id="lockAfter">' + [[0, "Right away"], [60, "1 minute away"], [300, "5 minutes away"], [900, "15 minutes away"]].map(function(o){ return '<option value="' + o[0] + '"' + (o[0] === la ? ' selected' : '') + '>' + o[1] + '</option>'; }).join("") + '</select></div></div>';
+  if (st.bioId) h += '<p style="margin-top:12px">Face ID is on. The passcode still works if Face ID doesn’t.</p>';
+  else if (bioAvail) h += '<p style="margin-top:12px">Unlock with Face ID instead of typing the passcode.</p>';
+  else if (!inFrame) h += '<p class="note">Face ID isn’t available here. Open Freedom Line from your Home Screen to use it.</p>';
+  h += '<div class="btns">' + (st.bioId ? '<button class="btn" type="button" data-act="bioOff">Turn off Face ID</button>' : bioAvail ? '<button class="btn primary" type="button" data-act="bioOn">Use Face ID</button>' : '') +
+    '<button class="btn" type="button" data-act="setPin">Change passcode</button><button class="btn quiet" type="button" data-act="removePin">Turn off lock</button></div>' +
+    '<p class="note">The lock keeps people out of the app on this phone. Your numbers aren’t encrypted, so keep the phone itself locked too.</p></section>';
   return h;
 }
 
@@ -911,7 +947,7 @@ function loadSample(){
   S.goals = [{ id:uid(), name:"Emergency fund", target:15000, saved:9800, due:"" }, { id:uid(), name:"Spring trip", target:3000, saved:1900, due:due(3) }, { id:uid(), name:"Next truck", target:25000, saved:6000, due:due(36) }];
   S.settings.sample = true; save();
 }
-function clearSample(){ var keep = S.settings; S = blank(); S.settings.pinHash = keep.pinHash; S.settings.pinSalt = keep.pinSalt; S.settings.hide = keep.hide; save(); }
+function clearSample(){ var keep = S.settings; S = blank(); ["pinHash", "pinSalt", "bioId", "lockAfter", "hide"].forEach(function(k){ S.settings[k] = keep[k]; }); save(); }
 
 /* ---------- backup ---------- */
 function backupJSON(){ return JSON.stringify({ app:"freedom-line", version:1, exported:new Date().toISOString(), plan:S.plan, goals:S.goals, checks:S.checks, debts:S.debts, dplan:S.dplan }); }
@@ -966,15 +1002,18 @@ function hashPin(pin, salt){
   }
   return Promise.resolve(fallbackHash(s));
 }
-function showLock(mode, msg, err){
+function showLock(mode, msg, err, noAuto){
   pinMode = mode; pinBuf = ""; eraseAsk = false;
+  var bio = mode === "unlock" && S.settings.bioId && bioAvail;
   var title = mode === "unlock" ? "Freedom Line" : mode === "set1" ? "Choose a 4-digit passcode" : mode === "set2" ? "Enter it once more" : "Enter your current passcode";
   var lock = $("#lock");
   lock.innerHTML = '<h2>' + title + '</h2><div class="pins" id="pins"><i></i><i></i><i></i><i></i></div><p class="lockmsg' + (err ? " err" : "") + '" id="lockMsg">' + esc(msg || (mode === "unlock" ? "Enter passcode" : "")) + '</p>' +
     '<div class="keys">' + [1,2,3,4,5,6,7,8,9].map(function(k){ return '<button type="button" data-key="' + k + '">' + k + '</button>'; }).join("") +
     '<span></span><button type="button" data-key="0">0</button><button type="button" data-key="del" aria-label="Delete">⌫</button></div>' +
+    (bio ? '<button type="button" class="bio" data-act="bioUnlock">Use Face ID</button>' : '') +
     (mode === "unlock" ? '<button type="button" class="link" data-act="forgot">Forgot passcode</button>' : '<button type="button" class="link" data-act="pinCancel">Cancel</button>') + '<div id="forgotBox"></div>';
   lock.hidden = false;
+  if (bio && !noAuto) bioUnlock(true);
 }
 function pinDots(){ var d = document.querySelectorAll("#pins i"); for (var i = 0; i < d.length; i++) d[i].className = i < pinBuf.length ? "on" : ""; }
 function pinKey(k){
@@ -995,15 +1034,59 @@ function pinKey(k){
       pinFails = 0;
       if (pinMode === "unlock") { $("#lock").hidden = true; render(); }
       else if (pinMode === "verifyChange") showLock("set1");
-      else if (pinMode === "verifyRemove") { S.settings.pinHash = ""; S.settings.pinSalt = ""; save(); $("#lock").hidden = true; showFlash("Passcode is off."); }
-    } else { pinFails++; showLock(pinMode, pinFails >= 5 ? "Wrong passcode. Take a breath and try again." : "Wrong passcode", true); }
+      else if (pinMode === "verifyRemove") { S.settings.pinHash = ""; S.settings.pinSalt = ""; S.settings.bioId = ""; save(); $("#lock").hidden = true; showFlash("Passcode is off."); }
+    } else { pinFails++; showLock(pinMode, pinFails >= 5 ? "Wrong passcode. Take a breath and try again." : "Wrong passcode", true, true); }
   });
 }
 function lockIfNeeded(){ if (S.settings.pinHash) showLock("unlock"); }
+function lockDelay(){ var v = S.settings.lockAfter; return v == null ? 60 : +v; }
 document.addEventListener("visibilitychange", function(){
   if (document.hidden) hiddenAt = Date.now();
-  else if (S.settings.pinHash && hiddenAt && Date.now() - hiddenAt > 60000 && $("#lock").hidden) showLock("unlock");
+  else if (S.settings.pinHash && hiddenAt && Date.now() - hiddenAt >= lockDelay() * 1000 && $("#lock").hidden) showLock("unlock");
 });
+
+/* ---------- Face ID: a WebAuthn passkey on this phone unlocks the same local lock ---------- */
+var bioAvail = false, bioCtl = null;
+function b64u(buf){ return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function unb64u(s){ s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function rand(n){ var u = new Uint8Array(n); crypto.getRandomValues(u); return u; }
+function checkBio(){
+  try {
+    if (inFrame || !window.PublicKeyCredential || !PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable || !window.isSecureContext) return;
+    PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function(ok){ bioAvail = !!ok; if (tab === "plan") render(); if (ok && pinMode === "unlock" && !$("#lock").hidden) showLock("unlock"); }, function(){});
+  } catch(e){}
+}
+function bioSetup(){
+  var ch = rand(32);
+  navigator.credentials.create({ publicKey:{ challenge:ch, rp:{ name:"Freedom Line" }, user:{ id:rand(16), name:"Freedom Line", displayName:"Freedom Line" },
+    pubKeyCredParams:[{ type:"public-key", alg:-7 }, { type:"public-key", alg:-257 }],
+    authenticatorSelection:{ authenticatorAttachment:"platform", userVerification:"required", residentKey:"discouraged" }, timeout:60000, attestation:"none" } })
+  .then(function(c){ if (!c || !c.rawId) throw new Error("none"); S.settings.bioId = b64u(c.rawId); save(); showFlash("Face ID is on. You can still use your passcode."); },
+        function(err){ showFlash(err && err.name === "NotAllowedError" ? "Face ID wasn’t turned on." : "Face ID couldn’t be set up on this phone. Your passcode still works."); });
+}
+function bioOk(a, ch){
+  try {
+    var r = a.response, flags = new Uint8Array(r.authenticatorData)[32];
+    var cd = JSON.parse(new TextDecoder().decode(r.clientDataJSON));
+    return (flags & 4) === 4 && cd.type === "webauthn.get" && cd.challenge === b64u(ch) && b64u(a.rawId) === S.settings.bioId;
+  } catch(e){ return false; }
+}
+function bioUnlock(quiet){
+  if (!S.settings.bioId || !bioAvail) return;
+  try { if (bioCtl) bioCtl.abort(); } catch(e){}
+  var ctl = bioCtl = (window.AbortController ? new AbortController() : null), ch = rand(32), mode = pinMode;
+  var opts = { publicKey:{ challenge:ch, allowCredentials:[{ type:"public-key", id:unb64u(S.settings.bioId) }], userVerification:"required", timeout:60000 } };
+  if (ctl) opts.signal = ctl.signal;
+  navigator.credentials.get(opts).then(function(a){
+    if (bioCtl === ctl) bioCtl = null;
+    if (!bioOk(a, ch)) { showLock(mode, "Face ID didn’t match. Use your passcode.", true, true); return; }
+    pinFails = 0;
+    if (mode === "unlock") { $("#lock").hidden = true; render(); }
+  }, function(err){
+    if (bioCtl === ctl) bioCtl = null;
+    if (!quiet && err && err.name !== "AbortError") { var m = $("#lockMsg"); if (m) { m.textContent = "Face ID didn’t work. Use your passcode."; m.className = "lockmsg err"; } }
+  });
+}
 
 /* ---------- events ---------- */
 function readPlan(){
@@ -1031,9 +1114,9 @@ document.addEventListener("input", function(e){
     return;
   }
   if (t.id === "dextra") { debtExtra = +t.value; $("#dextraV").textContent = money(debtExtra); $("#dextraRes").innerHTML = extraText(); return; }
-  if (t.id === "cut" || t.id === "more") {
-    if (t.id === "cut") whatCut = +t.value; else whatMore = +t.value;
-    $("#cutV").textContent = money(whatCut); $("#moreV").textContent = money(whatMore);
+  if (t.id === "cut" || t.id === "more" || t.id === "dx") {
+    if (t.id === "cut") whatCut = +t.value; else if (t.id === "more") whatMore = +t.value; else debtExtra = +t.value;
+    $("#cutV").textContent = money(whatCut); $("#moreV").textContent = money(whatMore); if ($("#dxV")) $("#dxV").textContent = money(debtExtra);
     $("#whatRes").innerHTML = whatText();
   }
 });
@@ -1041,6 +1124,7 @@ document.addEventListener("change", function(e){
   var t = e.target;
   if (t.closest && t.closest("#planForm") && t.getAttribute("inputmode") === "decimal" && /^p-(income|spend|save|invested|other|cash|home)$/.test(t.id)) { var n = num(t.value); if (n != null) t.value = Math.round(n).toLocaleString("en-US"); }
   if (t.id === "d-budget") { render(); return; }
+  if (t.id === "lockAfter") { S.settings.lockAfter = +t.value; save(); render(); return; }
   if (t.id === "d-strat" || t.id === "d-incMort" || t.id === "d-inCount") return;
   if (t.id === "wbFile" && t.files && t.files[0]) { importWorkbook(t.files[0]); return; }
   if (t.id === "restoreFile" && t.files && t.files[0]) {
@@ -1122,23 +1206,37 @@ document.addEventListener("click", function(e){
       $("#backupOut").innerHTML = '<div class="field" style="margin-top:12px"><label for="restoreText">Or paste backup text</label><div class="in"><textarea id="restoreText" rows="4"></textarea></div></div><div class="btns"><button class="btn" type="button" data-act="restorePaste">Restore from text</button></div><p class="note">Restoring replaces what’s in the app now.</p>'; break;
     case "restorePaste": showFlash(restoreFrom($("#restoreText").value)); break;
     case "eraseAsk": $("#eraseBox").innerHTML = '<p class="flash">This can’t be undone unless you have a backup. <button class="btn danger" type="button" data-act="eraseYes" style="margin-left:8px">Erase</button></p>'; break;
-    case "eraseYes": S = blank(); save(); whatCut = 0; whatMore = 0; wbMsg = ""; flash = "Everything erased."; render(); break;
+    case "eraseYes": S = blank(); save(); whatCut = 0; whatMore = 0; debtExtra = 0; wbMsg = ""; flash = "Everything erased."; render(); break;
     case "setPin": if (S.settings.pinHash) showLock("verifyChange"); else showLock("set1"); break;
     case "removePin": showLock("verifyRemove"); break;
     case "pinCancel": $("#lock").hidden = true; break;
+    case "bioOn": bioSetup(); break;
+    case "bioOff": S.settings.bioId = ""; save(); showFlash("Face ID is off. Use your passcode to unlock."); break;
+    case "bioUnlock": bioUnlock(false); break;
+    case "wbLater": var wl = now(); wl.setDate(wl.getDate() + 7); S.settings.wbSnooze = ymd(wl); save(); render(); break;
     case "forgot": $("#forgotBox").innerHTML = eraseAsk ? '' : '<p class="lockmsg" style="max-width:300px;text-align:center">The only way past a forgotten passcode is to erase this app’s numbers and restore a backup.</p><button type="button" class="link" data-act="forgotErase">Erase and start over</button>'; eraseAsk = !eraseAsk; break;
     case "forgotErase": S = blank(); save(); $("#lock").hidden = true; setTab("plan"); showFlash("Erased. Restore a backup below if you have one."); break;
   }
 });
 window.addEventListener("hashchange", function(){ var h = location.hash.slice(1); if (["home","debts","goals","checks","plan"].indexOf(h) >= 0) setTab(h); });
 
+/* ---------- no zoom ---------- */
+["gesturestart", "gesturechange", "gestureend"].forEach(function(ev){ document.addEventListener(ev, function(e){ e.preventDefault(); }, { passive:false }); });
+document.addEventListener("touchmove", function(e){ if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive:false });
+var lastTouch = 0;
+document.addEventListener("touchend", function(e){
+  var t = Date.now(), fast = t - lastTouch < 350; lastTouch = t;
+  if (fast && e.target && e.target.closest && !e.target.closest("button,a,input,select,textarea,label")) e.preventDefault();
+}, { passive:false });
+
 /* ---------- start ---------- */
 // The shared preview opens with sample numbers; the real app starts empty.
 if (inFrame && !hadData) loadSample();
 render();
 lockIfNeeded();
+checkBio();
 if ("serviceWorker" in navigator && !inFrame && location.protocol === "https:") { try { navigator.serviceWorker.register("sw.js").catch(function(){}); } catch(e){} }
-window.__fl = { S:function(){ return S; }, model:model, debtSim:debtSim, parsePaste:parsePaste, readSheet:readSheet, readBook:readBook, parseBook:parseBook, parseWorkbook:parseWorkbook, importWorkbook:importWorkbook, render:function(){ render(); }, setTab:setTab };
+window.__fl = { S:function(){ return S; }, whatText:whatText, extraText:extraText, wbDue:wbDue, bioOk:bioOk, setBio:function(v){ bioAvail = v; }, model:model, debtSim:debtSim, parsePaste:parsePaste, readSheet:readSheet, readBook:readBook, parseBook:parseBook, parseWorkbook:parseWorkbook, importWorkbook:importWorkbook, render:function(){ render(); }, setTab:setTab };
 }
 </script>
 </body>

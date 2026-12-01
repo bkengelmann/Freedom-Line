@@ -1,0 +1,21 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Freedom Line//Monthly reminder//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:freedom-line-monthly-update@bkengelmann.github.io
+DTSTAMP:20261201T000000Z
+DTSTART:20261201T180000
+DTEND:20261201T181500
+RRULE:FREQ=MONTHLY;BYMONTHDAY=1
+SUMMARY:Update Freedom Line
+DESCRIPTION:Update your finance workbook and save it\, then open Freedom Line and tap Update from workbook.
+URL:https://bkengelmann.github.io/Freedom-Line/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Update Freedom Line
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+END:VCALENDAR
