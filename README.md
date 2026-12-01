@@ -6,7 +6,8 @@ A private financial independence tracker for the phone.
 - **Debts:** promo-aware payoff plan (avalanche or snowball too), promo-ending warnings, debt-free date, mortgage and home equity. Paid-off payments roll into the countdown.
 - **Goals:** savings pots with monthly amounts to hit a due date.
 - **Check-ins:** monthly balances, cash, debt and net worth.
-- **Plan:** income, spending, assumptions, passcode, backup and restore, paste rows from a spreadsheet.
+- **Plan:** income, spending, assumptions, passcode, backup and restore.
+- **Workbook:** update everything from a "Freedom Line" sheet in an Excel workbook (.xlsx or .xlsm), read on the phone and never uploaded.
 
 All numbers stay on the device (browser storage). Nothing is sent anywhere. Use Backup in Plan to keep a copy.
 

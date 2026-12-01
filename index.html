@@ -311,8 +311,8 @@ function model(p, cut, more){
 function ready(){ var p = S.plan; return p.spend != null && p.spend > 0 && (p.income != null || p.save != null); }
 
 /* ---------- views ---------- */
-var tab = "home", flash = "", whatCut = 0, whatMore = 0;
-function setTab(t){ tab = t; flash = ""; document.querySelectorAll("#tabs button").forEach(function(b){ if (b.dataset.tab === t) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }); render(); window.scrollTo(0, 0); }
+var tab = "home", flash = "", wbMsg = "", whatCut = 0, whatMore = 0;
+function setTab(t){ tab = t; flash = ""; wbMsg = ""; document.querySelectorAll("#tabs button").forEach(function(b){ if (b.dataset.tab === t) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }); render(); window.scrollTo(0, 0); }
 function render(){
   $("#hideBtn").setAttribute("aria-pressed", S.settings.hide ? "true" : "false");
   var v = $("#view");
@@ -334,7 +334,7 @@ function backupDue(){
 function homeHTML(){
   if (!ready()) {
     return '<div class="empty"><h1>Years to freedom</h1><p>Add what you take home and what you spend each month, plus what you have invested, and this works out when your investments could cover your spending.</p>' +
-      '<div class="btns"><button class="btn primary" type="button" data-act="goPlan">Add your numbers</button><button class="btn quiet" type="button" data-act="sample">Try sample numbers</button></div>' +
+      '<div class="btns"><button class="btn primary" type="button" data-act="wbPick">Load from your workbook</button><button class="btn" type="button" data-act="goPlan">Add your numbers</button><button class="btn quiet" type="button" data-act="sample">Try sample numbers</button></div>' +
       '<p class="note">Everything stays on this phone. Nothing is sent anywhere.</p></div>';
   }
   var p = S.plan, M = model(p), start = now(), h = "";
@@ -403,7 +403,7 @@ function drawChart(){
   var s = $("#chart"); if (!s) return;
   var W = s.clientWidth || 360, H = s.clientHeight || 250;
   var p = S.plan, M = model(p), start = now();
-  var hist = S.checks.slice().sort(function(a, b){ return a.date < b.date ? -1 : 1; }).map(function(c){ var d = parseMonth(c.date); return { m:monthsBetween(start, d), b:c.bal }; }).filter(function(c){ return c.m <= 0 && c.m > -600; });
+  var hist = S.checks.slice().sort(function(a, b){ return a.date < b.date ? -1 : 1; }).map(function(c){ var d = parseMonth(c.date); return { m:monthsBetween(start, d), b:c.bal }; }).filter(function(c){ return c.b != null && c.m <= 0 && c.m > -600; });
   var first = hist.length ? Math.min(0, hist[0].m) : 0;
   var horizon = M.months == null ? 360 : M.months === 0 ? 120 : Math.max(36, Math.round(M.months * 1.12) + 6);
   var proj = M.bal.slice(0, horizon + 1);
@@ -474,7 +474,7 @@ function debtsHTML(){
   var h = '<h1>Debts</h1>';
   if (!S.debts.length) {
     return h + '<div class="empty"><p>Add your cards and loans, or paste rows straight from your spreadsheet. The app plans the payoff and moves each payment into investing once that debt is gone.</p>' +
-      '<div class="btns"><button class="btn primary" type="button" data-act="newDebt">Add a debt</button><button class="btn" type="button" data-act="paste">Paste from your sheet</button></div>' + sampleNote() + '</div>';
+      '<div class="btns"><button class="btn primary" type="button" data-act="newDebt">Add a debt</button><button class="btn" type="button" data-act="paste">Paste from your sheet</button><button class="btn" type="button" data-act="wbPick">Update from workbook</button></div>' + sampleNote() + '</div>';
   }
   var D = debtSim(0), start = now(), dp = S.dplan;
   var nonM = S.debts.filter(function(d){ return !isMort(d) && +d.bal > 0; }), mort = S.debts.filter(function(d){ return isMort(d) && +d.bal > 0; });
@@ -517,7 +517,7 @@ function debtsHTML(){
   // other zero-balance debts
   var paidOff = S.debts.filter(function(d){ return !(+d.bal > 0); });
   if (paidOff.length) h += '<section class="card"><h2>Paid off</h2>' + paidOff.map(function(d){ return '<div class="drow" data-id="' + esc(d.id) + '"><div class="top"><b>' + esc(d.name) + '</b><span>' + money(0) + '</span></div><div class="acts"><button type="button" data-act="editDebt">Edit</button></div></div>'; }).join("") + '</section>';
-  h += '<div class="btns"><button class="btn primary" type="button" data-act="updBal">Update balances</button><button class="btn" type="button" data-act="newDebt">Add a debt</button><button class="btn" type="button" data-act="paste">Paste from your sheet</button></div>';
+  h += '<div class="btns"><button class="btn primary" type="button" data-act="updBal">Update balances</button><button class="btn" type="button" data-act="newDebt">Add a debt</button><button class="btn" type="button" data-act="paste">Paste from your sheet</button><button class="btn" type="button" data-act="wbPick">Update from workbook</button></div>';
   // plan controls
   h += '<section class="card"><h2>Payoff plan</h2><form class="plan" id="dplanForm">' +
     field("d-budget", "Monthly payment for cards and loans", dp.budget, "$", null, 'Leave blank to pay only the minimums, ' + money(D.minSum) + '. The mortgage is paid on its own.') +
@@ -617,6 +617,157 @@ function parsePaste(text){
   });
   return out;
 }
+/* ---------- workbook import ---------- */
+// Reads an Excel workbook (.xlsx or .xlsm) right here on the phone and pulls in
+// its "Freedom Line" sheet. Nothing is uploaded anywhere.
+function u16(b, o){ return b[o] | (b[o + 1] << 8); }
+function u32(b, o){ return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16)) + b[o + 3] * 16777216; }
+function unzipEntries(bytes){
+  var e = -1;
+  for (var i = bytes.length - 22; i >= Math.max(0, bytes.length - 66000); i--) { if (u32(bytes, i) === 0x06054b50) { e = i; break; } }
+  if (e < 0) throw new Error("notzip");
+  var n = u16(bytes, e + 10), off = u32(bytes, e + 16), out = {};
+  for (var k = 0; k < n; k++) {
+    if (u32(bytes, off) !== 0x02014b50) throw new Error("notzip");
+    var method = u16(bytes, off + 10), csize = u32(bytes, off + 20), nl = u16(bytes, off + 28), xl = u16(bytes, off + 30), cl = u16(bytes, off + 32), lo = u32(bytes, off + 42);
+    var name = new TextDecoder().decode(bytes.subarray(off + 46, off + 46 + nl));
+    out[name] = { method:method, size:csize, lo:lo };
+    off += 46 + nl + xl + cl;
+  }
+  return out;
+}
+function unzipRead(bytes, ent){
+  var lo = ent.lo, start = lo + 30 + u16(bytes, lo + 26) + u16(bytes, lo + 28), data = bytes.subarray(start, start + ent.size);
+  if (ent.method === 0) return Promise.resolve(new TextDecoder().decode(data));
+  if (ent.method !== 8) return Promise.reject(new Error("method"));
+  if (typeof DecompressionStream === "undefined") return Promise.reject(new Error("nodecomp"));
+  var ds = new DecompressionStream("deflate-raw"), w = ds.writable.getWriter();
+  w.write(data); w.close();
+  return new Response(ds.readable).arrayBuffer().then(function(ab){ return new TextDecoder().decode(new Uint8Array(ab)); });
+}
+function xmlDoc(s){ return new DOMParser().parseFromString(s, "application/xml"); }
+function tags(el, name){ return Array.prototype.slice.call(el.getElementsByTagNameNS("*", name)); }
+function colIndex(ref){ var m = /^([A-Z]+)/.exec(ref || ""), n = 0; if (!m) return 0; for (var i = 0; i < m[1].length; i++) n = n * 26 + m[1].charCodeAt(i) - 64; return n - 1; }
+// Resolves to { rows, date1904 } for the sheet called name, or null if it isn't there.
+function readSheet(buffer, name){
+  var bytes = new Uint8Array(buffer), ents;
+  try { ents = unzipEntries(bytes); } catch(e){ return Promise.reject(new Error("notzip")); }
+  if (!ents["xl/workbook.xml"]) return Promise.reject(new Error("notzip"));
+  var get = function(p){ return ents[p] ? unzipRead(bytes, ents[p]) : Promise.resolve(""); };
+  return Promise.all([get("xl/workbook.xml"), get("xl/_rels/workbook.xml.rels"), get("xl/sharedStrings.xml")]).then(function(r){
+    var wb = xmlDoc(r[0]), rels = xmlDoc(r[1] || "<x/>"), date1904 = tags(wb, "workbookPr").some(function(p){ return /^(1|true)$/.test(p.getAttribute("date1904") || ""); });
+    var sheet = tags(wb, "sheet").filter(function(s){ return (s.getAttribute("name") || "").trim().toLowerCase() === name.toLowerCase(); })[0];
+    if (!sheet) return null;
+    var rid = sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || sheet.getAttribute("r:id");
+    var rel = tags(rels, "Relationship").filter(function(x){ return x.getAttribute("Id") === rid; })[0];
+    if (!rel) return null;
+    var target = rel.getAttribute("Target").replace(/^\//, "");
+    if (!/^xl\//.test(target)) target = "xl/" + target;
+    var shared = r[2] ? tags(xmlDoc(r[2]), "si").map(function(si){ return tags(si, "t").map(function(t){ return t.textContent; }).join(""); }) : [];
+    return get(target).then(function(sx){
+      if (!sx) return null;
+      var rows = [];
+      tags(xmlDoc(sx), "row").forEach(function(row){
+        var ri = (+row.getAttribute("r") || rows.length + 1) - 1, vals = [];
+        tags(row, "c").forEach(function(c){
+          var t = c.getAttribute("t") || "n", v = tags(c, "v")[0], val = null, ci = colIndex(c.getAttribute("r"));
+          if (t === "s") val = v ? (shared[+v.textContent] || "") : "";
+          else if (t === "inlineStr") val = tags(c, "t").map(function(x){ return x.textContent; }).join("");
+          else if (t === "str") val = v ? v.textContent : "";
+          else if (t === "b") val = v ? v.textContent === "1" : null;
+          else if (t === "e") val = null;
+          else val = v && v.textContent !== "" ? +v.textContent : null;
+          vals[ci] = val;
+        });
+        rows[ri] = vals;
+      });
+      return { rows:rows, date1904:date1904 };
+    });
+  });
+}
+var PROMO_RE = /(\d+(?:\.\d+)?)\s*%\s*(?:apr\s*)?(?:until|thru|through|to|till|→|->)\s*(\d{1,2})\s*\/\s*(?:\d{1,2}\s*\/\s*)?(\d{2,4})/i;
+function cellNum(v){ return typeof v === "number" ? (isFinite(v) ? v : null) : num(v); }
+function asRate(v){ var r = cellNum(v); if (r == null) return null; return Math.abs(r) < 1 ? Math.round(r * 10000) / 100 : r; }
+function serialToYM(v, d1904){
+  if (typeof v === "string") { var m = /^(\d{4})-(\d{2})/.exec(v) || /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(v); if (!m) return ""; if (m[0].indexOf("/") > 0) { var y = +m[3]; if (y < 100) y += 2000; return y + "-" + pad(+m[1]); } return m[1] + "-" + m[2]; }
+  if (typeof v !== "number" || v < 1) return "";
+  var d = new Date(Date.UTC(d1904 ? 1904 : 1899, d1904 ? 0 : 11, d1904 ? 1 : 30) + Math.round(v) * 86400000);
+  return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1);
+}
+// Turns the sheet's rows into plan figures, debts and net worth history.
+function parseWorkbook(sheet){
+  var rows = sheet.rows, out = { plan:{}, budget:null, debts:[], hist:[], empty:0 }, sec = "", hdr = false, byMonth = {};
+  var label = function(r){ return String(r && r[0] != null ? r[0] : "").trim(); };
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i] || [], a = label(r), al = a.toLowerCase();
+    if (/^plan$/.test(al)) { sec = "plan"; continue; }
+    if (/^debts$/.test(al)) { sec = "debts"; hdr = false; continue; }
+    if (/^net worth history$/.test(al)) { sec = "hist"; hdr = false; continue; }
+    if (sec === "plan" && a) {
+      var v = cellNum(r[1]), key = /take.?home/.test(al) ? "income" : /spend/.test(al) ? "spend" : /invested now/.test(al) ? "invested" : /^cash/.test(al) ? "cash" : /home value/.test(al) ? "home" : /other income|pension/.test(al) ? "other" : /payment for cards|debt budget/.test(al) ? "budget" : "";
+      if (!key) continue;
+      if (v == null) { if (r[1] === "") out.empty++; continue; }
+      if (key === "budget") out.budget = Math.round(v * 100) / 100; else out.plan[key] = Math.round(v * 100) / 100;
+    } else if (sec === "debts") {
+      if (!hdr) { if (al === "name") hdr = true; continue; }
+      if (!a) continue;
+      var bal = cellNum(r[2]); if (bal == null) { out.empty++; continue; }
+      if (bal <= 0.005) continue;
+      var kind = String(r[1] || "").trim().toLowerCase(); if (!KINDS[kind]) kind = /mortgage/i.test(a) ? "mortgage" : "card";
+      var d = { id:uid(), name:a.slice(0, 40), kind:kind, bal:Math.round(bal * 100) / 100, apr:asRate(r[3]) || 0, min:Math.round((cellNum(r[4]) || 0) * 100) / 100, limit:cellNum(r[5]), promoApr:null, promoEnd:"" };
+      var pm = PROMO_RE.exec(String(r[6] || ""));
+      if (pm) { var yr = +pm[3]; if (yr < 100) yr += 2000; d.promoApr = +pm[1]; d.promoEnd = yr + "-" + pad(+pm[2]); if (!d.apr || d.apr === d.promoApr) { d.apr = 0; d.needsRate = true; } }
+      out.debts.push(d);
+    } else if (sec === "hist") {
+      if (!hdr) { if (al === "date") hdr = true; continue; }
+      var ym = serialToYM(r[0], sheet.date1904), debt = cellNum(r[1]), cash = cellNum(r[2]);
+      if (!ym || (debt == null && cash == null)) continue;
+      byMonth[ym] = { date:ym, debt:debt == null ? null : Math.round(Math.abs(debt) * 100) / 100, cash:cash == null ? null : Math.round(cash * 100) / 100 };
+    }
+  }
+  out.hist = Object.keys(byMonth).sort().map(function(k){ return byMonth[k]; });
+  return out;
+}
+function applyWorkbook(w){
+  if (S.settings.sample) clearSample();
+  var keys = Object.keys(w.plan);
+  keys.forEach(function(k){ S.plan[k] = w.plan[k]; });
+  if (w.budget != null) S.dplan.budget = w.budget;
+  if (w.debts.length) S.debts = w.debts;
+  var manual = {}; S.checks.forEach(function(c){ if (c.src !== "wb") manual[c.date.slice(0, 7)] = 1; });
+  S.checks = S.checks.filter(function(c){ return c.src !== "wb"; });
+  var added = 0;
+  w.hist.forEach(function(h){ if (manual[h.date]) return; S.checks.push({ id:uid(), date:h.date, bal:null, cash:h.cash, debt:h.debt, home:null, note:"", src:"wb" }); added++; });
+  S.settings.lastImport = today(); save();
+  var parts = [];
+  if (w.debts.length) parts.push(w.debts.length + (w.debts.length === 1 ? " debt" : " debts"));
+  if (keys.length) parts.push(keys.length + " plan " + (keys.length === 1 ? "figure" : "figures"));
+  if (added) parts.push(added + " months of net worth");
+  var needs = w.debts.filter(function(d){ return d.needsRate; }).length;
+  return "Updated from your workbook: " + parts.join(", ") + "." + (needs ? " " + needs + (needs === 1 ? " promo debt needs" : " promo debts need") + " the rate it switches to; add it in the workbook’s Rate column." : "");
+}
+function importWorkbook(file){
+  var done = function(msg){ setTab("plan"); wbMsg = msg; render(); };
+  file.arrayBuffer().then(function(buf){ return readSheet(buf, "Freedom Line"); }).then(function(sheet){
+    if (!sheet) { done("That workbook doesn’t have a Freedom Line sheet. Nothing was changed."); return; }
+    var w = parseWorkbook(sheet);
+    if (!w.debts.length && !Object.keys(w.plan).length && !w.hist.length) {
+      done(w.empty ? "The Freedom Line sheet has no saved values yet. Open the workbook in Excel, save it, then try again." : "Nothing to read on the Freedom Line sheet. Nothing was changed.");
+      return;
+    }
+    done(applyWorkbook(w));
+  }).catch(function(err){
+    var m = err && err.message;
+    done(m === "nodecomp" ? "This phone’s browser can’t open workbooks yet. Updating iOS fixes it." : "That file couldn’t be read as an Excel workbook. Nothing was changed.");
+  });
+}
+function workbookCard(){
+  var st = S.settings;
+  return '<section class="card"><h2>Your workbook</h2><p>Update the app from the Freedom Line sheet in your Excel workbook. Save the workbook to Files, OneDrive or iCloud Drive, then pick it here. It’s read on this phone and never uploaded.</p>' +
+    '<p class="note">' + (st.lastImport ? 'Last updated from it ' + esc(st.lastImport) + '.' : 'Not used yet.') + ' Debts, plan figures and net worth history are replaced each time. Goals and your own check-ins stay.</p>' +
+    '<div class="btns"><button class="btn primary" type="button" data-act="wbPick">Update from workbook</button></div>' +
+    (wbMsg ? '<p class="flash" id="wbMsg">' + esc(wbMsg) + '</p>' : '') + '</section>';
+}
 function goalsHTML(){
   var h = '<h1>Goals</h1><p class="note">Separate pots, like a trip or the next truck. They don’t change the freedom math.</p>';
   if (!S.goals.length) h += '<div class="empty"><p>No goals yet.</p></div>';
@@ -670,7 +821,7 @@ function checksHTML(){
     list.forEach(function(c, i){
       var prev = list[i + 1], d = parseMonth(c.date), nwc = hasNW(c), val = nwc ? netWorth(c) : c.bal;
       var chg = prev ? (nwc && hasNW(prev) ? val - netWorth(prev) : (!nwc ? c.bal - prev.bal : null)) : null;
-      h += '<div class="row" data-id="' + esc(c.id) + '"><span class="l">' + (d ? monthLabel(d) : esc(c.date)) + '<br><span class="muted" style="font-size:14px">' + (nwc ? 'Invested ' + money(c.bal) + (c.debt != null ? ' · debt ' + money(c.debt) : '') : 'Invested') + (c.note ? ' · ' + esc(c.note) : '') + '</span></span><span class="r">' + money(val) + (nwc ? '<small>net worth</small>' : '') +
+      h += '<div class="row" data-id="' + esc(c.id) + '"><span class="l">' + (d ? monthLabel(d) : esc(c.date)) + '<br><span class="muted" style="font-size:14px">' + (nwc ? [c.bal != null ? 'Invested ' + money(c.bal) : '', c.bal == null && c.cash != null ? 'Cash ' + money(c.cash) : '', c.debt != null ? 'debt ' + money(c.debt) : '', c.src === 'wb' ? 'from workbook' : ''].filter(Boolean).join(' · ') : 'Invested') + (c.note ? ' · ' + esc(c.note) : '') + '</span></span><span class="r">' + money(val) + (nwc ? '<small>net worth</small>' : '') +
         (chg != null ? '<small class="' + (chg >= 0 ? 'up' : 'down') + '">' + (chg >= 0 ? '+' : '') + money(chg) + '</small>' : '') + '</span><button class="iconbtn" type="button" data-act="delCheck" aria-label="Delete this check-in" style="width:40px;height:40px;margin-left:4px"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
     });
     var withNW = list.filter(hasNW);
@@ -691,7 +842,7 @@ function field(id, label, val, unit, type, help){
 }
 function planHTML(){
   var p = S.plan, st = S.settings, diff = (p.income || 0) - (p.spend || 0);
-  var h = '<h1>Plan</h1><form class="plan" id="planForm" style="margin-top:10px">' +
+  var h = '<h1>Plan</h1>' + workbookCard() + '<form class="plan" id="planForm" style="margin-top:10px">' +
     '<div class="pair">' + field("p-income", "Take-home a month", p.income, "$") + field("p-spend", "Spending a month", p.spend, "$") + '</div>' +
     '<p class="note" style="margin-top:-6px">Count your debt and mortgage payments in spending. As each debt is paid off, the app moves its payment into investing.</p>' +
     field("p-save", "Invested toward freedom a month", p.save, "$", null, 'Leave blank to use take-home minus spending (' + money(diff) + '). Count your 401(k), 457 or IRA money too if it isn’t in take-home.') +
@@ -866,6 +1017,7 @@ document.addEventListener("change", function(e){
   if (t.closest && t.closest("#planForm") && t.getAttribute("inputmode") === "decimal" && /^p-(income|spend|save|invested|other|cash|home)$/.test(t.id)) { var n = num(t.value); if (n != null) t.value = Math.round(n).toLocaleString("en-US"); }
   if (t.id === "d-budget") { render(); return; }
   if (t.id === "d-strat" || t.id === "d-incMort" || t.id === "d-inCount") return;
+  if (t.id === "wbFile" && t.files && t.files[0]) { importWorkbook(t.files[0]); return; }
   if (t.id === "restoreFile" && t.files && t.files[0]) {
     var fr = new FileReader(); fr.onload = function(){ showFlash(restoreFrom(String(fr.result))); }; fr.readAsText(t.files[0]);
   }
@@ -920,6 +1072,10 @@ document.addEventListener("click", function(e){
     case "delDebt": $("#delAsk").innerHTML = '<p class="flash">Delete this debt for good? <button class="btn danger" type="button" data-act="delDebtYes" style="margin-left:8px">Delete</button></p>'; break;
     case "delDebtYes": var xid = $("#debtForm").dataset.id; S.debts = S.debts.filter(function(x){ return x.id !== xid; }); save(); closeSheet(); render(); break;
     case "updBal": balSheet(); break;
+    case "wbPick":
+      var wf = document.getElementById("wbFile");
+      if (!wf) { wf = document.createElement("input"); wf.type = "file"; wf.id = "wbFile"; wf.hidden = true; document.body.appendChild(wf); }
+      wf.value = ""; wf.click(); break;
     case "paste": pasteRows = null; pasteSheet(); break;
     case "pasteRead": pasteRows = parsePaste($("#pasteText").value); $("#pasteOut").innerHTML = pastePreview(); break;
     case "pasteAdd": case "pasteReplace":
@@ -957,7 +1113,7 @@ if (inFrame && !hadData) loadSample();
 render();
 lockIfNeeded();
 if ("serviceWorker" in navigator && !inFrame && location.protocol === "https:") { try { navigator.serviceWorker.register("sw.js").catch(function(){}); } catch(e){} }
-window.__fl = { S:function(){ return S; }, model:model, debtSim:debtSim, parsePaste:parsePaste, render:function(){ render(); }, setTab:setTab };
+window.__fl = { S:function(){ return S; }, model:model, debtSim:debtSim, parsePaste:parsePaste, readSheet:readSheet, parseWorkbook:parseWorkbook, importWorkbook:importWorkbook, render:function(){ render(); }, setTab:setTab };
 }
 </script>
 </body>
