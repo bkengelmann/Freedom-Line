@@ -492,7 +492,7 @@ function debtsHTML(){
       '<div><b>' + money(D.budget) + '</b><span>Paid each month</span></div><div><b>' + (lim > 0 ? pct(cardBal / lim * 100) : '—') + '</b><span>Of card limits used</span></div></div>';
   }
   if (D.budget < D.minSum - 0.5) h += '<div class="warn">Your monthly budget is less than the minimums, ' + money(D.minSum) + '.</div>';
-  D.warns.forEach(function(w){ h += '<div class="warn"><b>' + esc(w.name) + '</b> will still owe ' + money(w.bal) + ' when its promo rate ends in ' + ymLabel(w.ym) + '. After that it’s charged ' + pct(w.apr, 2) + '.</div>'; });
+  D.warns.forEach(function(w){ h += '<div class="warn"><b>' + esc(w.name) + '</b> will still owe ' + money(w.bal) + ' when its promo rate ends in ' + ymLabel(w.ym) + (S.debts.some(function(d){ return d.id === w.id && d.needsRate; }) ? '.' : '. After that it’s charged ' + pct(w.apr, 2) + '.') + '</div>'; });
   S.debts.filter(function(d){ return d.needsRate && +d.bal > 0; }).forEach(function(d){ h += '<div class="warn"><b>' + esc(d.name) + '</b> needs the rate it switches to after its promo. Until you add it, the plan counts it as 0%.</div>'; });
   // payoff drawing
   if (D.hasNon && D.months != null) {
