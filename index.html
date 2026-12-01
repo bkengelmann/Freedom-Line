@@ -601,7 +601,7 @@ function parsePaste(text){
     if (rate != null && rate > 0 && rate < 1 && !/%/.test(r[m.rate])) rate = rate * 100;
     var post = m.post != null ? num(r[m.post]) : null;
     if (post != null && post > 0 && post < 1 && !/%/.test(r[m.post])) post = post * 100;
-    var d = { id:uid(), name:name.slice(0, 40), kind:/mortgage/i.test(name) ? "mortgage" : /heloc/i.test(name) ? "heloc" : /loan|truck|car|auto|student/i.test(name) ? "loan" : "card",
+    var d = { id:uid(), name:name.slice(0, 40), kind:/mortgage/i.test(name) ? "mortgage" : /heloc/i.test(name) ? "heloc" : /card/i.test(name) ? "card" : /loan|truck|\bcar\b|auto|student|vehicle/i.test(name) ? "loan" : "card",
       bal:Math.round(bal * 100) / 100, apr:rate || 0, min:m.min != null ? (num(r[m.min]) || 0) : 0, limit:m.limit != null ? num(r[m.limit]) : null, promoApr:null, promoEnd:"" };
     for (var i = 0; i < r.length; i++) {
       var pm = promoRe.exec(r[i]);
