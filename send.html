@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Send to Freedom Line</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Same sheet as the app: white ground, black ink, concrete planes, safety yellow for the one action. */
+:root{--bg:#ffffff;--plane2:#ecece9;--line:#c9c9c4;--ink:#141414;--muted:#5d5d58;--yellow:#ffe600;--bad:#b0382c;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme=light]){--bg:#1a1a19;--plane2:#2a2a27;--line:#46463f;--ink:#f2f2ee;--muted:#a9a9a1;--bad:#f08a7e;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#1a1a19;--plane2:#2a2a27;--line:#46463f;--ink:#f2f2ee;--muted:#a9a9a1;--bad:#f08a7e;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Hanken Grotesk",system-ui,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px 16px 48px}
+header{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;padding:6px 0 14px;border-bottom:1px solid var(--ink)}
+header i{width:14px;height:14px;background:var(--yellow);outline:1.5px solid var(--ink);display:block}
+h1{font-weight:400;font-size:clamp(28px,5vw,38px);letter-spacing:-.02em;margin:22px 0 6px}
+p{margin:8px 0}
+.note{color:var(--muted);font-size:14px}
+.btn{min-height:44px;padding:9px 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:2px;font:500 16px "Hanken Grotesk",system-ui,sans-serif;cursor:pointer}
+.btn.primary{background:var(--yellow);color:#141414}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.drop{border:1.5px dashed var(--line);padding:22px 18px;margin-top:16px}
+.drop.over{border-color:var(--ink);background:var(--plane2)}
+.msg{margin-top:14px;padding:10px 12px;background:var(--plane2)}
+.msg.err{color:var(--bad)}
+.out{margin-top:18px;display:grid;gap:18px;grid-template-columns:auto 1fr;align-items:start}
+@media (max-width:640px){.out{grid-template-columns:1fr}}
+.code{background:#fff;padding:0;line-height:0;border:1px solid var(--line)}
+canvas{display:block;image-rendering:pixelated;max-width:100%;height:auto}
+.steps{margin:0;padding-left:20px}
+.steps li{margin:6px 0}
+.part{font-weight:600;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><i></i>Freedom Line</header>
+  <h1>Send to your phone</h1>
+  <p>Pick your finance workbook. This page reads it here in the browser and turns its numbers into a code your phone scans. Nothing is uploaded, saved or emailed.</p>
+  <div class="drop" id="drop">
+    <p style="margin:0">Drop the workbook here, or</p>
+    <div class="btns"><button class="btn primary" type="button" id="pick">Choose workbook</button></div>
+    <input type="file" id="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden>
+  </div>
+  <div id="msg"></div>
+  <div class="out" id="out" hidden>
+    <div class="code"><canvas id="qr" aria-label="Code for Freedom Line"></canvas></div>
+    <div>
+      <p id="what"></p>
+      <ol class="steps">
+        <li>On your phone, open Freedom Line.</li>
+        <li>Tap <b>Scan from computer</b> (on Plan or Debts).</li>
+        <li>Point the camera at this code<span id="many"> and hold it there while the codes change</span>.</li>
+        <li>Check what it will change, then tap <b>Update</b>.</li>
+      </ol>
+      <p class="part" id="part"></p>
+      <div class="btns"><button class="btn" type="button" id="pause" hidden>Pause</button><button class="btn" type="button" id="next" hidden>Next code</button><button class="btn" type="button" id="clear">Clear</button></div>
+      <p class="note">Clear takes the code off the screen when you’re done.</p>
+    </div>
+  </div>
+</div>
+<script src="workbook.js"></script>
+<script src="qrcode.js"></script>
+<script>
+{
+"use strict";
+var FW = window.FLWorkbook, $ = function(s){ return document.querySelector(s); };
+var parts = [], at = 0, timer = 0, paused = false;
+function say(t, err){ $("#msg").innerHTML = t ? '<p class="msg' + (err ? ' err' : '') + '"></p>' : ""; if (t) $("#msg p").textContent = t; }
+function clearAll(){
+  clearInterval(timer); timer = 0; parts = []; at = 0; paused = false;
+  var c = $("#qr"); c.width = c.height = 1; $("#out").hidden = true; $("#file").value = ""; $("#what").textContent = "";
+}
+function draw(bytes){
+  var s = ""; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  var qr = qrcode(0, "L"); qr.addData(s, "Byte"); qr.make();
+  var n = qr.getModuleCount(), quiet = 4, total = n + quiet * 2;
+  var cell = Math.max(3, Math.floor(Math.min(520, Math.max(260, window.innerWidth - 40)) / total));
+  var c = $("#qr"), x = c.getContext("2d");
+  c.width = c.height = total * cell;
+  x.fillStyle = "#ffffff"; x.fillRect(0, 0, c.width, c.height); x.fillStyle = "#000000";
+  for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (qr.isDark(r, k)) x.fillRect((k + quiet) * cell, (r + quiet) * cell, cell, cell);
+}
+function show(){
+  draw(parts[at]);
+  $("#part").textContent = parts.length > 1 ? "Code " + (at + 1) + " of " + parts.length : "";
+}
+function cycle(){ if (!paused) { at = (at + 1) % parts.length; show(); } }
+function read(file){
+  clearAll(); say("Reading " + file.name + "…");
+  file.arrayBuffer().then(FW.readBook).then(function(b){
+    var w = FW.parseBook(b);
+    if (!w.debts.length && !Object.keys(w.plan).length && !w.hist.length) {
+      say(w.empty ? "The workbook has no saved values yet. Open it in Excel, save it, then choose it again." : "That workbook doesn’t have the tabs Freedom Line reads. Its tabs are " + FW.sheetList(b) + ". Choose the workbook with the Freedom Line tab.", true);
+      return;
+    }
+    return FW.pack(w).then(function(p){
+      parts = p; at = 0; paused = false;
+      $("#what").textContent = "Ready to send " + FW.counts(w) + " from " + file.name + ".";
+      $("#many").hidden = parts.length < 2;
+      $("#pause").hidden = $("#next").hidden = parts.length < 2; $("#pause").textContent = "Pause";
+      $("#out").hidden = false; say("");
+      show();
+      if (parts.length > 1) timer = setInterval(cycle, 1600);
+    });
+  }).catch(function(err){
+    var m = err && err.message;
+    say(m === "nodecomp" ? "This browser is too old to read workbooks. Try Edge or Chrome." : m === "toobig" ? "That workbook has too much in it for codes. Use email instead." : "That file couldn’t be read as an Excel workbook.", true);
+  });
+}
+$("#pick").addEventListener("click", function(){ $("#file").click(); });
+$("#file").addEventListener("change", function(){ if (this.files && this.files[0]) read(this.files[0]); });
+$("#clear").addEventListener("click", function(){ clearAll(); say("Cleared."); });
+$("#pause").addEventListener("click", function(){ paused = !paused; this.textContent = paused ? "Resume" : "Pause"; });
+$("#next").addEventListener("click", function(){ at = (at + 1) % parts.length; show(); });
+var drop = $("#drop");
+["dragenter", "dragover"].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add("over"); }); });
+["dragleave", "drop"].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove("over"); }); });
+drop.addEventListener("drop", function(e){ var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) read(f); });
+window.addEventListener("resize", function(){ if (parts.length) show(); });
+window.__send = { read:read, parts:function(){ return parts; } };
+}
+</script>
+</body>
+</html>
