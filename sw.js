@@ -1,4 +1,4 @@
-const CACHE = "freedom-line-2026-12-06a";
+const CACHE = "freedom-line-2026-12-06a-op1";
 const FILES = ["./", "index.html", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "workbook.js", "jsqr.js"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
