@@ -568,6 +568,8 @@ function debtsHTML(){
       '<div><b>' + money(D.budget) + '</b><span>Paid each month</span></div><div><b>' + (lim > 0 ? pct(cardBal / lim * 100) : '—') + '</b><span>Of card limits used</span></div></div>';
   }
   if (D.budget < D.minSum - 0.5) h += '<div class="warn">Your monthly budget is less than the minimums, ' + money(D.minSum) + '.</div>';
+  var fm = S.settings.freeMove;
+  if (fm && fm.from) h += '<div class="warn" id="freeMove">At your last workbook update the debt-free date moved later, from ' + ymLabel(fm.from) + ' to ' + (fm.to ? ymLabel(fm.to) : 'out of sight') + '. ' + esc(fm.why) + '</div>';
   D.warns.forEach(function(w){ h += '<div class="warn"><b>' + esc(w.name) + '</b> will still owe ' + money(w.bal) + ' when its promo rate ends in ' + ymLabel(w.ym) + (S.debts.some(function(d){ return d.id === w.id && d.needsRate; }) ? '.' : '. After that it’s charged ' + pct(w.apr, 2) + '.') + '</div>'; });
   S.debts.filter(function(d){ return d.needsRate && +d.bal > 0; }).forEach(function(d){ h += '<div class="warn"><b>' + esc(d.name) + '</b> needs the rate it switches to after its promo. Until you add it, the plan counts it as 0%.</div>'; });
   // payoff drawing
@@ -695,8 +697,35 @@ function parsePaste(text){
 /* ---------- workbook import ----------
    The reader lives in workbook.js, shared with send.html. */
 var FW = window.FLWorkbook, readBook = FW.readBook, readSheet = FW.readSheet, parseWorkbook = FW.parseWorkbook, parseBook = FW.parseBook, sheetList = FW.sheetList;
+// What the payoff looks like right now, so an update can say why the debt-free date moved.
+function freeSnap(){
+  var D = debtSim(0);
+  if (!D.hasNon) return null;
+  var rates = {};
+  S.debts.forEach(function(d){ if (!isMort(d) && +d.bal > 0) rates[String(d.name).toLowerCase()] = { name:d.name, apr:+d.apr || 0, promoEnd:d.promoEnd || "" }; });
+  return { ym:D.months == null ? null : ymOf(D.months), budget:D.budget, owed:debtTotal(function(d){ return !isMort(d); }), rates:rates };
+}
+function freeWhy(a, b){
+  if (!a || !b || !b.ym && !a.ym) return null;
+  var later = a.ym && (!b.ym || b.ym > a.ym);
+  if (!later) return null;
+  var why;
+  if (b.budget < a.budget - 0.5) why = "The monthly payment for cards and loans dropped from " + money(a.budget) + " to " + money(b.budget) + ". The workbook adds up each card’s payment, and a payment worked out from the balance shrinks when you pay that card down. Type a fixed amount in the workbook’s “Monthly payment for cards and loans” row to keep paying the same total.";
+  else if (b.owed > a.owed + 0.5) why = "Cards and loans went up from " + money(a.owed) + " to " + money(b.owed) + ".";
+  else {
+    var up = [];
+    Object.keys(b.rates).forEach(function(k){
+      var o = a.rates[k], n = b.rates[k];
+      if (!o) return;
+      if (n.apr > o.apr + 0.001 || (o.promoEnd && (!n.promoEnd || n.promoEnd < o.promoEnd))) up.push(n.name);
+    });
+    why = up.length ? "A rate went up or a promo ends sooner on " + up.slice(0, 3).join(", ") + (up.length > 3 ? " and " + (up.length - 3) + " more" : "") + "." : "Check the payment, rate and promo columns in the workbook for a change.";
+  }
+  return { from:a.ym, to:b.ym, why:why, on:today() };
+}
 function applyWorkbook(w){
   if (S.settings.sample) clearSample();
+  var before = S.debts.length ? freeSnap() : null;
   var keys = Object.keys(w.plan);
   keys.forEach(function(k){ S.plan[k] = w.plan[k]; });
   if (w.budget != null) S.dplan.budget = w.budget;
@@ -705,13 +734,15 @@ function applyWorkbook(w){
   S.checks = S.checks.filter(function(c){ return c.src !== "wb"; });
   var added = 0;
   w.hist.forEach(function(h){ if (manual[h.date]) return; S.checks.push({ id:uid(), date:h.date, bal:null, cash:h.cash, debt:h.debt, home:null, note:"", src:"wb" }); added++; });
+  var moved = freeWhy(before, freeSnap());
+  S.settings.freeMove = moved || null;
   S.settings.lastImport = today(); S.settings.wbSnooze = ""; save();
   var parts = [];
   if (w.debts.length) parts.push(w.debts.length + (w.debts.length === 1 ? " debt" : " debts"));
   if (keys.length) parts.push(keys.length + " plan " + (keys.length === 1 ? "figure" : "figures"));
   if (added) parts.push(added + " months of net worth");
   var needs = w.debts.filter(function(d){ return d.needsRate; }).length;
-  return "Updated from your workbook: " + parts.join(", ") + "." + (needs ? " " + needs + (needs === 1 ? " promo debt needs" : " promo debts need") + " the rate it switches to; add it in the workbook’s Rate column." : "");
+  return "Updated from your workbook: " + parts.join(", ") + "." + (moved ? " Your debt-free date moved later, from " + ymLabel(moved.from) + " to " + (moved.to ? ymLabel(moved.to) : "out of sight") + ". " + moved.why : "") + (needs ? " " + needs + (needs === 1 ? " promo debt needs" : " promo debts need") + " the rate it switches to; add it in the workbook’s Rate column." : "");
 }
 function importWorkbook(file){
   var done = function(msg){ setTab("plan"); wbMsg = msg; render(); };
@@ -1089,7 +1120,7 @@ document.addEventListener("input", function(e){
   if (t.closest && t.closest("#planForm")) readPlan();
   if (t.closest && t.closest("#dplanForm")) {
     var dp = S.dplan;
-    if (t.id === "d-budget") dp.budget = num(t.value);
+    if (t.id === "d-budget") { dp.budget = num(t.value); S.settings.freeMove = null; }
     if (t.id === "d-strat") dp.strategy = t.value;
     if (t.id === "d-incMort") dp.incMort = t.checked;
     if (t.id === "d-inCount") dp.inCount = t.checked;

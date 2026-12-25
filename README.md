@@ -3,7 +3,7 @@
 A private financial independence tracker for the phone.
 
 - **Freedom:** years-to-freedom countdown, freedom number, savings rate, what-if sliders (spend less, save more, pay extra on debts), milestones and Coast FI.
-- **Debts:** promo-aware payoff plan (avalanche or snowball too), promo-ending warnings, debt-free date, mortgage and home equity. Paid-off payments roll into the countdown.
+- **Debts:** promo-aware payoff plan (avalanche or snowball too), promo-ending warnings, debt-free date, mortgage and home equity. Paid-off payments roll into the countdown. When a workbook update moves the debt-free date later, the app says why (a smaller monthly payment total, more debt, or a rate or promo change).
 - **Goals:** savings pots with monthly amounts to hit a due date.
 - **Check-ins:** monthly balances, cash, debt and net worth.
 - **Plan:** income, spending, assumptions, passcode lock with Face ID, backup and restore.
